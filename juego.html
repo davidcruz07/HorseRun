@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neon Dodge 2.0 - Arcade Edition</title>
+    <style>
+        body {
+            margin: 0;
+            background-color: #070a12;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #fff;
+            overflow: hidden;
+        }
+
+        canvas {
+            border: 3px solid #1e293b;
+            border-radius: 12px;
+            background-color: #020617;
+            box-shadow: 0 0 35px rgba(56, 189, 248, 0.2);
+        }
+
+        .instrucciones {
+            margin-top: 15px;
+            color: #64748b;
+            font-size: 14px;
+            letter-spacing: 0.5px;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="lienzoJuego" width="800" height="600"></canvas>
+    <div class="instrucciones">Movimiento: WASD / Flechas | Dash: Shift | Reiniciar: R / Espacio</div>
+
+    <script>
+        const canvas = document.getElementById("lienzoJuego");
+        const ctx = canvas.getContext("2d");
+
+        // --- ESTADOS Y PUNTUACIÓN ---
+        const ESTADOS = { INICIO: 0, JUGANDO: 1, GAMEOVER: 2 };
+        let estadoActual = ESTADOS.INICIO;
+
+        let puntuacion = 0;
+        let record = localStorage.getItem("arcade_record_v2") || 0;
+        let combo = 1;
+        let comboTimer = 0;
+        let etapaObstaculos = 0;
+
+        // Juiciness
+        let shakeTime = 0;
+
+        // --- JUGADOR ---
+        const jugador = {
+            x: 400,
+            y: 300,
+            tamano: 26,
+            velocidadBase: 8.0,
+            dx: 0,
+            dy: 0,
+            color: "#38bdf8",
+            // Dash
+            dashCooldown: 0,
+            dashMaxCooldown: 120,
+            isDashing: false,
+            dashTimer: 0,
+            // Powerups activos
+            escudo: false,
+            rastro: []
+        };
+
+        const teclas = {};
+
+        // --- ENTIDADES ---
+        let orbe = { x: 0, y: 0, radio: 11, pulso: 0 };
+        let powerUp = null;
+        let enemigos = [];
+        let obstaculos = [];
+        let particulas = [];
+        let slowMotionTimer = 0;
+
+        // --- EVENTOS DE TECLADO ---
+        window.addEventListener("keydown", (e) => {
+            const key = e.key.toLowerCase();
+            teclas[key] = true;
+
+            if (estadoActual === ESTADOS.INICIO && (key === " " || key === "enter")) {
+                iniciarJuego();
+            } else if (estadoActual === ESTADOS.GAMEOVER && (key === " " || key === "r")) {
+                iniciarJuego();
+            }
+
+            // Activar Dash
+            if (key === "shift" && estadoActual === ESTADOS.JUGANDO && jugador.dashCooldown <= 0) {
+                jugador.isDashing = true;
+                jugador.dashTimer = 10;
+                jugador.dashCooldown = jugador.dashMaxCooldown;
+                crearEfectoParticulas(jugador.x + 13, jugador.y + 13, "#38bdf8", 15);
+            }
+        });
+
+        window.addEventListener("keyup", (e) => {
+            teclas[e.key.toLowerCase()] = false;
+        });
+
+        // --- LÓGICA PRINCIPAL ---
+        function iniciarJuego() {
+            puntuacion = 0;
+            combo = 1;
+            comboTimer = 0;
+            slowMotionTimer = 0;
+            etapaObstaculos = 0;
+            
+            jugador.x = canvas.width / 2 - jugador.tamano / 2;
+            jugador.y = canvas.height / 2 - jugador.tamano / 2;
+            jugador.escudo = false;
+            jugador.dashCooldown = 0;
+            jugador.rastro = [];
+
+            enemigos = [];
+            particulas = [];
+            powerUp = null;
+
+            generarObstaculos(etapaObstaculos);
+            
+            // Más enemigos al inicio para un comienzo más activo
+            for (let i = 0; i < 4; i++) crearEnemigo();
+            respawnOrbe();
+
+            estadoActual = ESTADOS.JUGANDO;
+        }
+
+        function generarObstaculos(etapa) {
+            obstaculos = [];
+            const cantidad = 3 + Math.min(etapa, 5); 
+            const tamano = 45;
+
+            for (let i = 0; i < cantidad; i++) {
+                let x, y, colisionJugador;
+                do {
+                    x = Math.random() * (canvas.width - tamano - 80) + 40;
+                    y = Math.random() * (canvas.height - tamano - 80) + 40;
+                    
+                    colisionJugador = (
+                        x < jugador.x + jugador.tamano + 40 &&
+                        x + tamano > jugador.x - 40 &&
+                        y < jugador.y + jugador.tamano + 40 &&
+                        y + tamano > jugador.y - 40
+                    );
+                } while (colisionJugador);
+
+                obstaculos.push({
+                    x: x,
+                    y: y,
+                    ancho: tamano,
+                    alto: tamano,
+                    color: "#64748b"
+                });
+            }
+        }
+
+        function crearEnemigo() {
+            let x, y;
+            do {
+                x = Math.random() * (canvas.width - 40) + 20;
+                y = Math.random() * (canvas.height - 40) + 20;
+            } while (Math.hypot(x - jugador.x, y - jugador.y) < 180);
+
+            const esRapido = Math.random() < 0.25;
+            const velocidadBase = (esRapido ? 4 : 2) + Math.min(puntuacion * 0.015, 3);
+            const angulo = Math.random() * Math.PI * 2;
+
+            enemigos.push({
+                x: x,
+                y: y,
+                radio: esRapido ? 9 : 14,
+                vx: Math.cos(angulo) * velocidadBase,
+                vy: Math.sin(angulo) * velocidadBase,
+                color: esRapido ? "#facc15" : "#f43f5e",
+                esRapido: esRapido
+            });
+        }
+
+        function respawnOrbe() {
+            let px, py, colisionObstaculo;
+            do {
+                px = Math.random() * (canvas.width - 60) + 30;
+                py = Math.random() * (canvas.height - 60) + 30;
+                
+                colisionObstaculo = obstaculos.some(obs => 
+                    px + 11 > obs.x && px - 11 < obs.x + obs.ancho &&
+                    py + 11 > obs.y && py - 11 < obs.y + obs.alto
+                );
+            } while (colisionObstaculo);
+
+            orbe.x = px;
+            orbe.y = py;
+        }
+
+        function intentarSpawnPowerUp() {
+            if (!powerUp && Math.random() < 0.35) {
+                const tipos = ['escudo', 'freno', 'bomba'];
+                const tipoElegido = tipos[Math.floor(Math.random() * tipos.length)];
+                
+                let px, py, colisionObstaculo;
+                const radio = 13;
+
+                // Asegurar que el power-up no se genere dentro de un obstáculo
+                do {
+                    px = Math.random() * (canvas.width - 80) + 40;
+                    py = Math.random() * (canvas.height - 80) + 40;
+
+                    colisionObstaculo = obstaculos.some(obs => 
+                        px + radio > obs.x && px - radio < obs.x + obs.ancho &&
+                        py + radio > obs.y && py - radio < obs.y + obs.alto
+                    );
+                } while (colisionObstaculo);
+
+                powerUp = {
+                    x: px,
+                    y: py,
+                    tipo: tipoElegido,
+                    radio: radio
+                };
+            }
+        }
+
+        function crearEfectoParticulas(x, y, color, cantidad = 12) {
+            for (let i = 0; i < cantidad; i++) {
+                const angulo = Math.random() * Math.PI * 2;
+                const vel = Math.random() * 5 + 1;
+                particulas.push({
+                    x: x, y: y,
+                    vx: Math.cos(angulo) * vel,
+                    vy: Math.sin(angulo) * vel,
+                    vida: 1.0,
+                    radio: Math.random() * 3 + 2,
+                    color: color
+                });
+            }
+        }
+
+        function resolverColisionJugadorObstaculos(moveX, moveY) {
+            // Mover en eje X y verificar colisión
+            jugador.x += moveX;
+            obstaculos.forEach(obs => {
+                if (
+                    jugador.x < obs.x + obs.ancho &&
+                    jugador.x + jugador.tamano > obs.x &&
+                    jugador.y < obs.y + obs.alto &&
+                    jugador.y + jugador.tamano > obs.y
+                ) {
+                    if (moveX > 0) jugador.x = obs.x - jugador.tamano;
+                    else if (moveX < 0) jugador.x = obs.x + obs.ancho;
+                }
+            });
+
+            // Mover en eje Y y verificar colisión
+            jugador.y += moveY;
+            obstaculos.forEach(obs => {
+                if (
+                    jugador.x < obs.x + obs.ancho &&
+                    jugador.x + jugador.tamano > obs.x &&
+                    jugador.y < obs.y + obs.alto &&
+                    jugador.y + jugador.tamano > obs.y
+                ) {
+                    if (moveY > 0) jugador.y = obs.y - jugador.tamano;
+                    else if (moveY < 0) jugador.y = obs.y + obs.alto;
+                }
+            });
+        }
+
+        function actualizar() {
+            if (estadoActual !== ESTADOS.JUGANDO) return;
+
+            if (shakeTime > 0) shakeTime--;
+            if (slowMotionTimer > 0) slowMotionTimer--;
+            if (jugador.dashCooldown > 0) jugador.dashCooldown--;
+
+            if (comboTimer > 0) {
+                comboTimer--;
+            } else {
+                combo = 1;
+            }
+
+            // Movimiento
+            jugador.dx = 0; jugador.dy = 0;
+            if (teclas["w"] || teclas["arrowup"]) jugador.dy = -1;
+            if (teclas["s"] || teclas["arrowdown"]) jugador.dy = 1;
+            if (teclas["a"] || teclas["arrowleft"]) jugador.dx = -1;
+            if (teclas["d"] || teclas["arrowright"]) jugador.dx = 1;
+
+            if (jugador.dx !== 0 && jugador.dy !== 0) {
+                jugador.dx *= 0.7071; jugador.dy *= 0.7071;
+            }
+
+            let speed = jugador.velocidadBase;
+            if (jugador.dashTimer > 0) {
+                speed *= 2.2;
+                jugador.dashTimer--;
+            }
+
+            // Movimiento del jugador con resolución de bloques sólidos
+            resolverColisionJugadorObstaculos(jugador.dx * speed, jugador.dy * speed);
+
+            // Limitar bordes pantalla
+            jugador.x = Math.max(0, Math.min(canvas.width - jugador.tamano, jugador.x));
+            jugador.y = Math.max(0, Math.min(canvas.height - jugador.tamano, jugador.y));
+
+            // Rastro
+            jugador.rastro.push({ x: jugador.x, y: jugador.y });
+            if (jugador.rastro.length > 8) jugador.rastro.shift();
+
+            orbe.pulso += 0.08;
+
+            // Colisión Jugador - Orbe
+            const distOrbe = Math.hypot((jugador.x + 13) - orbe.x, (jugador.y + 13) - orbe.y);
+            if (distOrbe < 13 + orbe.radio) {
+                puntuacion += 10 * combo;
+                combo = Math.min(combo + 1, 5);
+                comboTimer = 180;
+
+                if (puntuacion > record) {
+                    record = puntuacion;
+                    localStorage.setItem("arcade_record_v2", record);
+                }
+
+                const nuevaEtapa = Math.floor(puntuacion / 200);
+                if (nuevaEtapa !== etapaObstaculos) {
+                    etapaObstaculos = nuevaEtapa;
+                    generarObstaculos(etapaObstaculos);
+                    shakeTime = 10;
+                }
+
+                crearEfectoParticulas(orbe.x, orbe.y, "#22c55e", 12);
+                respawnOrbe();
+                intentarSpawnPowerUp();
+
+                // APARECEN MÁS RÁPIDO: Nuevo enemigo cada 20 puntos
+                if (puntuacion % 20 === 0) crearEnemigo();
+            }
+
+            // Colisión Jugador - PowerUp
+            if (powerUp) {
+                const distPower = Math.hypot((jugador.x + 13) - powerUp.x, (jugador.y + 13) - powerUp.y);
+                if (distPower < 13 + powerUp.radio) {
+                    if (powerUp.tipo === 'escudo') {
+                        jugador.escudo = true;
+                        crearEfectoParticulas(powerUp.x, powerUp.y, "#3b82f6", 15);
+                    } else if (powerUp.tipo === 'freno') {
+                        slowMotionTimer = 300;
+                        crearEfectoParticulas(powerUp.x, powerUp.y, "#a855f7", 15);
+                    } else if (powerUp.tipo === 'bomba') {
+                        enemigos = [];
+                        shakeTime = 12;
+                        crearEfectoParticulas(powerUp.x, powerUp.y, "#f97316", 25);
+                    }
+                    powerUp = null;
+                }
+            }
+
+            // Enemigos
+            const factorVelocidad = slowMotionTimer > 0 ? 0.4 : 1.0;
+
+            enemigos.forEach((e, index) => {
+                e.x += e.vx * factorVelocidad;
+                e.y += e.vy * factorVelocidad;
+
+                if (e.x - e.radio < 0 || e.x + e.radio > canvas.width) e.vx *= -1;
+                if (e.y - e.radio < 0 || e.y + e.radio > canvas.height) e.vy *= -1;
+
+                // Rebotes Enemigo vs Obstáculos
+                obstaculos.forEach(obs => {
+                    if (
+                        e.x + e.radio > obs.x &&
+                        e.x - e.radio < obs.x + obs.ancho &&
+                        e.y + e.radio > obs.y &&
+                        e.y - e.radio < obs.y + obs.alto
+                    ) {
+                        const overlapX = Math.min(e.x + e.radio - obs.x, obs.x + obs.ancho - (e.x - e.radio));
+                        const overlapY = Math.min(e.y + e.radio - obs.y, obs.y + obs.alto - (e.y - e.radio));
+
+                        if (overlapX < overlapY) {
+                            e.vx *= -1;
+                            e.x += e.vx > 0 ? overlapX : -overlapX;
+                        } else {
+                            e.vy *= -1;
+                            e.y += e.vy > 0 ? overlapY : -overlapY;
+                        }
+                    }
+                });
+
+                // Colisión Jugador - Enemigo
+                const distEnemigo = Math.hypot((jugador.x + 13) - e.x, (jugador.y + 13) - e.y);
+                if (distEnemigo < 13 + e.radio) {
+                    if (jugador.escudo) {
+                        jugador.escudo = false;
+                        enemigos.splice(index, 1);
+                        shakeTime = 8;
+                        crearEfectoParticulas(e.x, e.y, "#3b82f6", 15);
+                    } else if (jugador.dashTimer <= 0) {
+                        shakeTime = 15;
+                        crearEfectoParticulas(jugador.x + 13, jugador.y + 13, "#f43f5e", 20);
+                        estadoActual = ESTADOS.GAMEOVER;
+                    }
+                }
+            });
+
+            // Partículas
+            particulas.forEach((p, i) => {
+                p.x += p.vx; p.y += p.vy; p.vida -= 0.03;
+                if (p.vida <= 0) particulas.splice(i, 1);
+            });
+        }
+
+        // --- RENDERIZADO ---
+        function dibujar() {
+            ctx.save();
+
+            if (shakeTime > 0) {
+                const dx = (Math.random() - 0.5) * shakeTime;
+                const dy = (Math.random() - 0.5) * shakeTime;
+                ctx.translate(dx, dy);
+            }
+
+            // Fondo
+            ctx.fillStyle = "#020617";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Rejilla
+            ctx.strokeStyle = "rgba(30, 41, 59, 0.25)";
+            ctx.lineWidth = 1;
+            for (let x = 0; x < canvas.width; x += 40) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+            }
+            for (let y = 0; y < canvas.height; y += 40) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+            }
+
+            if (estadoActual === ESTADOS.INICIO) {
+                dibujarTexto("NEON DODGE 2.0", canvas.width / 2, 220, "bold 46px sans-serif", "#38bdf8");
+                dibujarTexto("Junta orbes, activa Power-Ups y usa DASH para sobrevivir", canvas.width / 2, 275, "16px sans-serif", "#94a3b8");
+                dibujarTexto("Presiona ESPACIO o ENTER para jugar", canvas.width / 2, 370, "bold 20px sans-serif", "#22c55e");
+                ctx.restore();
+                return;
+            }
+
+            // Obstáculos
+            obstaculos.forEach(obs => {
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = "#475569";
+                ctx.fillStyle = obs.color;
+                ctx.fillRect(obs.x, obs.y, obs.ancho, obs.alto);
+                
+                ctx.strokeStyle = "#94a3b8";
+                ctx.lineWidth = 2;
+                ctx.strokeRect(obs.x, obs.y, obs.ancho, obs.alto);
+            });
+
+            // Partículas
+            particulas.forEach(p => {
+                ctx.globalAlpha = Math.max(0, p.vida);
+                ctx.fillStyle = p.color;
+                ctx.beginPath(); ctx.arc(p.x, p.y, p.radio, 0, Math.PI * 2); ctx.fill();
+            });
+            ctx.globalAlpha = 1.0;
+
+            // Estela del Jugador
+            jugador.rastro.forEach((pos, i) => {
+                ctx.fillStyle = jugador.color;
+                ctx.globalAlpha = (i / jugador.rastro.length) * 0.3;
+                ctx.fillRect(pos.x, pos.y, jugador.tamano, jugador.tamano);
+            });
+            ctx.globalAlpha = 1.0;
+
+            // Orbe
+            const rPulso = orbe.radio + Math.sin(orbe.pulso) * 2;
+            ctx.shadowBlur = 12; ctx.shadowColor = "#22c55e"; ctx.fillStyle = "#22c55e";
+            ctx.beginPath(); ctx.arc(orbe.x, orbe.y, rPulso, 0, Math.PI * 2); ctx.fill();
+
+            // Power-Up
+            if (powerUp) {
+                let colorP = powerUp.tipo === 'escudo' ? '#3b82f6' : (powerUp.tipo === 'freno' ? '#a855f7' : '#f97316');
+                ctx.shadowColor = colorP; ctx.fillStyle = colorP;
+                ctx.beginPath(); ctx.arc(powerUp.x, powerUp.y, powerUp.radio, 0, Math.PI * 2); ctx.fill();
+            }
+
+            // Enemigos
+            enemigos.forEach(e => {
+                ctx.shadowColor = e.color; ctx.fillStyle = e.color;
+                ctx.beginPath(); ctx.arc(e.x, e.y, e.radio, 0, Math.PI * 2); ctx.fill();
+            });
+
+            // Jugador
+            ctx.shadowColor = jugador.escudo ? "#3b82f6" : jugador.color;
+            ctx.fillStyle = jugador.color;
+            ctx.fillRect(jugador.x, jugador.y, jugador.tamano, jugador.tamano);
+
+            if (jugador.escudo) {
+                ctx.strokeStyle = "#3b82f6"; ctx.lineWidth = 3;
+                ctx.strokeRect(jugador.x - 4, jugador.y - 4, jugador.tamano + 8, jugador.tamano + 8);
+            }
+
+            ctx.shadowBlur = 0;
+
+            // HUD
+            ctx.fillStyle = "#f8fafc"; ctx.font = "bold 18px sans-serif";
+            ctx.textAlign = "left"; ctx.fillText(`Puntos: ${puntuacion}`, 25, 35);
+            ctx.textAlign = "right"; ctx.fillText(`Récord: ${record}`, canvas.width - 25, 35);
+
+            if (combo > 1) {
+                ctx.fillStyle = "#facc15"; ctx.font = "bold 16px sans-serif"; ctx.textAlign = "left";
+                ctx.fillText(`COMBO x${combo}!`, 25, 60);
+            }
+
+            // Dash HUD
+            ctx.fillStyle = "#1e293b"; ctx.fillRect(25, canvas.height - 30, 100, 10);
+            const carga = Math.max(0, (1 - jugador.dashCooldown / jugador.dashMaxCooldown));
+            ctx.fillStyle = carga === 1 ? "#38bdf8" : "#64748b";
+            ctx.fillRect(25, canvas.height - 30, 100 * carga, 10);
+            ctx.fillStyle = "#94a3b8"; ctx.font = "12px sans-serif"; ctx.textAlign = "left";
+            ctx.fillText(carga === 1 ? "DASH listo (Shift)" : "Cargando Dash...", 25, canvas.height - 35);
+
+            // Game Over
+            if (estadoActual === ESTADOS.GAMEOVER) {
+                ctx.fillStyle = "rgba(2, 6, 23, 0.85)";
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                dibujarTexto("¡GAME OVER!", canvas.width / 2, 220, "bold 46px sans-serif", "#f43f5e");
+                dibujarTexto(`Puntuación Final: ${puntuacion}`, canvas.width / 2, 280, "22px sans-serif", "#f8fafc");
+                dibujarTexto("Presiona ESPACIO o R para reiniciar", canvas.width / 2, 360, "bold 18px sans-serif", "#38bdf8");
+            }
+
+            ctx.restore();
+        }
+
+        function dibujarTexto(texto, x, y, fuente, color) {
+            ctx.fillStyle = color; ctx.font = fuente; ctx.textAlign = "center";
+            ctx.fillText(texto, x, y);
+        }
+
+        function bucleJuego() {
+            actualizar();
+            dibujar();
+            requestAnimationFrame(bucleJuego);
+        }
+
+        bucleJuego();
+    </script>
+</body>
+</html>

@@ -1,0 +1,3123 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pac-Man Pixel Art - Smart Patrol & Chiptune Music</title>
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.70.0/dist/phaser.min.js"></script>
+
+    <style>
+        body {
+            margin: 0;
+            background-color: #050505;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            font-family: monospace;
+        }
+
+        canvas {
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+            border: 4px solid #1919a6;
+            box-shadow: 0 0 20px rgba(25, 25, 166, 0.5);
+        }
+    </style>
+</head>
+
+<body>
+
+<script>
+
+const TILE_SIZE = 32;
+const GRID_WIDTH = 19;
+const GRID_HEIGHT = 21;
+const OFFSET_Y = 32;
+
+const BASE_DETECTION_RADIUS = 80;
+
+/*
+ * Frutas bonus estilo Pac-Man original.
+ * Cada nivel tiene su propia fruta y puntaje.
+ */
+const FRUIT_TABLE = [
+    { key: 'fruit_cherry', score: 100 },
+    { key: 'fruit_strawberry', score: 300 },
+    { key: 'fruit_orange', score: 500 },
+    { key: 'fruit_apple', score: 700 },
+    { key: 'fruit_banana', score: 1000 }
+];
+
+
+/* =========================================================
+   MAPAS CON TÚNELES LATERALES (FILA 10, COLS 0 Y 18)
+========================================================= */
+
+const maps = [
+
+    // =====================================================
+    // NIVEL 1
+    // =====================================================
+    [
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,2,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,2,1],
+        [1,0,1,1,0,1,1,1,0,1,0,1,1,1,0,1,1,0,1],
+        [1,0,1,1,0,1,1,1,0,1,0,1,1,1,0,1,1,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,1,1,0,1,0,1,1,1,1,1,0,1,0,1,1,0,1],
+        [1,0,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,0,1],
+        [1,1,1,1,0,1,1,1,3,1,3,1,1,1,0,1,1,1,1],
+        [3,3,3,1,0,1,3,3,3,3,3,3,3,1,0,1,3,3,3],
+        [1,1,1,1,0,1,3,1,1,3,1,1,3,1,0,1,1,1,1],
+        [3,0,0,0,0,0,3,1,3,3,3,1,3,0,0,0,0,0,3], // Túnel en la orilla (Fila 10)
+        [1,1,1,1,0,1,3,1,1,1,1,1,3,1,0,1,1,1,1],
+        [3,3,3,1,0,1,3,3,3,3,3,3,3,1,0,1,3,3,3],
+        [1,1,1,1,0,1,3,1,1,1,1,1,3,1,0,1,1,1,1],
+        [1,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,1],
+        [1,0,1,1,0,1,1,1,0,1,0,1,1,1,0,1,1,0,1],
+        [1,2,0,1,0,0,0,0,0,3,0,0,0,0,0,1,0,2,1],
+        [1,1,0,1,0,1,0,1,1,1,1,1,0,1,0,1,0,1,1],
+        [1,0,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,0,1],
+        [1,0,1,1,1,1,1,1,0,0,0,1,1,1,1,1,1,0,1],
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+    ],
+
+    // =====================================================
+    // NIVEL 2
+    // =====================================================
+    [
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,2,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,2,1],
+        [1,0,1,1,0,1,0,1,1,1,1,1,0,1,0,1,1,0,1],
+        [1,0,1,0,0,0,0,1,0,0,0,1,0,0,0,0,1,0,1],
+        [1,0,0,0,1,1,0,1,0,1,0,1,0,1,1,0,0,0,1],
+        [1,1,1,0,1,0,0,0,0,1,0,0,0,1,0,1,1,1,1],
+        [1,0,0,0,0,0,1,1,0,1,0,1,1,0,0,0,0,0,1],
+        [1,0,1,1,1,0,1,3,0,3,0,3,1,0,1,1,1,0,1],
+        [1,0,0,0,1,0,3,3,3,3,3,3,3,0,1,0,0,0,1],
+        [1,1,1,0,1,0,3,1,1,3,1,1,3,0,1,0,1,1,1],
+        [3,0,0,0,0,0,3,1,3,3,3,1,3,0,0,0,0,0,3], // Túnel en la orilla (Fila 10)
+        [1,1,1,0,1,0,3,1,1,1,1,1,3,0,1,0,1,1,1],
+        [1,0,0,0,1,0,3,3,3,3,3,3,3,0,1,0,0,0,1],
+        [1,0,1,1,1,0,1,3,0,0,0,3,1,0,1,1,1,0,1],
+        [1,0,0,0,0,0,1,0,1,1,1,0,1,0,0,0,0,0,1],
+        [1,1,1,1,0,0,0,0,0,1,0,0,0,0,0,1,1,1,1],
+        [1,2,0,0,0,1,0,0,0,3,0,0,0,1,0,0,0,2,1],
+        [1,1,1,1,0,1,0,1,1,1,1,1,0,1,0,1,1,1,1],
+        [1,0,0,0,0,0,0,1,0,0,0,1,0,0,0,0,0,0,1],
+        [1,0,1,1,1,1,0,0,0,1,0,0,0,1,1,1,1,0,1],
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+    ],
+
+    // =====================================================
+    // NIVEL 3
+    // =====================================================
+    [
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,2,0,0,1,0,0,0,0,1,0,0,0,0,1,0,0,2,1],
+        [1,0,1,0,1,0,1,1,0,1,0,1,1,0,1,0,1,0,1],
+        [1,0,1,0,0,0,0,1,0,0,0,1,0,0,0,0,1,0,1],
+        [1,0,1,1,1,1,0,1,1,1,1,1,0,1,1,1,1,0,1],
+        [1,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,1],
+        [1,1,1,1,0,1,1,1,0,1,0,1,1,1,0,1,1,1,1],
+        [3,3,3,1,0,0,0,1,3,3,3,1,0,0,0,1,3,3,3],
+        [1,1,1,1,0,1,3,3,3,1,3,3,3,1,0,1,1,1,1],
+        [3,3,3,1,0,1,3,1,1,3,1,1,3,1,0,1,3,3,3],
+        [3,0,0,0,0,0,3,1,3,3,3,1,3,0,0,0,0,0,3], // Túnel en la orilla (Fila 10)
+        [3,3,3,1,0,1,3,1,1,1,1,1,3,1,0,1,3,3,3],
+        [1,1,1,1,0,1,3,3,3,3,3,3,3,1,0,1,1,1,1],
+        [1,0,0,0,0,1,0,1,0,0,0,1,0,1,0,0,0,0,1],
+        [1,0,1,1,0,0,0,1,0,1,0,1,0,0,0,1,1,0,1],
+        [1,0,1,0,0,1,1,1,0,1,0,1,1,1,0,0,0,0,1],
+        [1,2,0,0,0,1,0,0,0,3,0,0,0,1,0,0,0,2,1],
+        [1,1,1,0,1,1,0,1,1,1,1,1,0,1,1,0,1,1,1],
+        [1,0,0,0,0,0,0,1,0,0,0,1,0,0,0,0,0,0,1],
+        [1,0,1,1,1,1,1,1,0,1,0,1,1,1,1,1,1,0,1],
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+    ],
+
+    // =====================================================
+    // NIVEL 4
+    // =====================================================
+    [
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,2,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,2,1],
+        [1,0,1,1,1,0,1,0,1,1,1,1,0,1,0,1,1,0,1],
+        [1,0,1,0,0,0,0,0,0,1,0,0,0,0,0,0,1,0,1],
+        [1,0,1,0,1,1,1,1,0,1,0,1,1,1,0,0,1,0,1],
+        [1,0,0,0,1,0,0,0,0,1,0,0,0,1,0,0,0,0,1],
+        [1,1,1,0,1,0,1,1,0,1,0,1,1,1,0,1,1,1,1],
+        [3,3,1,0,0,0,1,3,3,3,3,3,1,0,0,0,1,3,3],
+        [1,0,1,1,1,0,3,3,3,1,3,3,3,0,1,1,1,0,1],
+        [1,0,0,0,1,0,3,1,1,3,1,1,3,0,1,0,0,0,1],
+        [3,0,0,0,0,0,3,1,3,3,3,1,3,0,0,0,0,0,3], // Túnel en la orilla (Fila 10)
+        [1,0,0,0,1,0,3,1,1,1,1,1,3,0,1,0,0,0,1],
+        [1,0,1,1,1,0,3,3,3,3,3,3,3,0,1,1,1,0,1],
+        [1,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0,1],
+        [1,1,1,1,0,1,1,1,0,1,0,1,1,1,0,1,1,1,1],
+        [1,0,0,0,0,0,0,1,0,1,0,1,0,0,0,0,0,0,1],
+        [1,2,0,1,1,0,0,0,0,3,0,0,0,0,1,1,0,2,1],
+        [1,1,0,1,0,0,1,1,1,1,1,1,1,0,0,1,0,1,1],
+        [1,0,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,0,1],
+        [1,0,1,1,1,1,1,1,0,1,0,1,1,1,1,1,1,0,1],
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+    ],
+
+    // =====================================================
+    // NIVEL 5
+    // =====================================================
+    [
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,2,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,2,1],
+        [1,0,1,1,0,1,0,1,1,1,1,1,0,1,0,1,1,0,1],
+        [1,0,1,0,0,0,0,0,0,1,0,0,0,0,0,0,1,0,1],
+        [1,0,1,0,1,1,1,1,0,1,0,1,1,1,0,0,1,0,1],
+        [1,0,0,0,1,0,0,0,0,1,0,0,0,1,0,0,0,0,1],
+        [1,1,1,0,1,0,1,1,0,1,0,1,1,1,0,1,1,1,1],
+        [3,3,1,0,0,0,1,3,0,3,0,3,1,0,0,0,1,3,3],
+        [1,0,1,1,1,0,3,3,3,3,3,3,3,0,1,1,1,0,1],
+        [1,0,0,0,1,0,3,1,1,3,1,1,3,0,1,0,0,0,1],
+        [3,0,0,0,0,0,3,1,3,3,3,1,3,0,0,0,0,0,3], // Túnel en la orilla (Fila 10)
+        [1,0,0,0,1,0,3,1,1,1,1,1,3,0,1,0,0,0,1],
+        [1,0,1,1,1,0,3,3,3,3,3,3,3,0,1,1,1,0,1],
+        [1,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0,1],
+        [1,1,1,1,0,1,1,1,0,1,0,1,1,1,0,1,1,1,1],
+        [1,0,0,0,0,0,0,1,0,1,0,1,0,0,0,0,0,0,1],
+        [1,2,0,1,1,0,0,0,0,3,0,0,0,0,1,1,0,2,1],
+        [1,1,0,1,0,0,1,1,1,1,1,1,1,0,0,1,0,1,1],
+        [1,0,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,0,1],
+        [1,0,1,1,1,1,1,1,0,1,0,1,1,1,1,1,1,0,1],
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+    ]
+
+];
+
+
+/* =========================================================
+   SONIDO
+========================================================= */
+
+class SoundEffects {
+
+    constructor() {
+        this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        this.isPlayingMusic = false;
+        this.musicTimer = null;
+    }
+
+    resumeContext() {
+        if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
+
+    playDot() {
+        this.resumeContext();
+
+        let osc = this.ctx.createOscillator();
+        let gain = this.ctx.createGain();
+
+        osc.type = 'triangle';
+
+        osc.frequency.setValueAtTime(
+            300,
+            this.ctx.currentTime
+        );
+
+        osc.frequency.exponentialRampToValueAtTime(
+            600,
+            this.ctx.currentTime + 0.05
+        );
+
+        gain.gain.setValueAtTime(
+            0.08,
+            this.ctx.currentTime
+        );
+
+        gain.gain.linearRampToValueAtTime(
+            0,
+            this.ctx.currentTime + 0.05
+        );
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.05);
+    }
+
+    playPower() {
+        this.resumeContext();
+
+        let osc = this.ctx.createOscillator();
+        let gain = this.ctx.createGain();
+
+        osc.type = 'sawtooth';
+
+        osc.frequency.setValueAtTime(
+            150,
+            this.ctx.currentTime
+        );
+
+        osc.frequency.linearRampToValueAtTime(
+            800,
+            this.ctx.currentTime + 0.25
+        );
+
+        gain.gain.setValueAtTime(
+            0.15,
+            this.ctx.currentTime
+        );
+
+        gain.gain.linearRampToValueAtTime(
+            0,
+            this.ctx.currentTime + 0.25
+        );
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.25);
+    }
+
+    playEatGhost() {
+        this.resumeContext();
+
+        let osc = this.ctx.createOscillator();
+        let gain = this.ctx.createGain();
+
+        osc.type = 'square';
+
+        osc.frequency.setValueAtTime(
+            200,
+            this.ctx.currentTime
+        );
+
+        osc.frequency.exponentialRampToValueAtTime(
+            80,
+            this.ctx.currentTime + 0.2
+        );
+
+        gain.gain.setValueAtTime(
+            0.2,
+            this.ctx.currentTime
+        );
+
+        gain.gain.linearRampToValueAtTime(
+            0,
+            this.ctx.currentTime + 0.2
+        );
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.2);
+    }
+
+    playGameOver() {
+
+        this.stopMusic();
+        this.resumeContext();
+
+        let osc = this.ctx.createOscillator();
+        let gain = this.ctx.createGain();
+
+        osc.type = 'sawtooth';
+
+        osc.frequency.setValueAtTime(
+            400,
+            this.ctx.currentTime
+        );
+
+        osc.frequency.linearRampToValueAtTime(
+            50,
+            this.ctx.currentTime + 0.8
+        );
+
+        gain.gain.setValueAtTime(
+            0.2,
+            this.ctx.currentTime
+        );
+
+        gain.gain.linearRampToValueAtTime(
+            0,
+            this.ctx.currentTime + 0.8
+        );
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.8);
+    }
+
+    playSpeedPower() {
+
+        this.resumeContext();
+
+        let osc = this.ctx.createOscillator();
+        let gain = this.ctx.createGain();
+
+        osc.type = 'square';
+
+        osc.frequency.setValueAtTime(
+            300,
+            this.ctx.currentTime
+        );
+
+        osc.frequency.linearRampToValueAtTime(
+            1000,
+            this.ctx.currentTime + 0.18
+        );
+
+        gain.gain.setValueAtTime(
+            0.12,
+            this.ctx.currentTime
+        );
+
+        gain.gain.linearRampToValueAtTime(
+            0,
+            this.ctx.currentTime + 0.18
+        );
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.18);
+    }
+
+    playFreezePower() {
+
+        this.resumeContext();
+
+        let osc = this.ctx.createOscillator();
+        let gain = this.ctx.createGain();
+
+        osc.type = 'triangle';
+
+        osc.frequency.setValueAtTime(
+            900,
+            this.ctx.currentTime
+        );
+
+        osc.frequency.linearRampToValueAtTime(
+            200,
+            this.ctx.currentTime + 0.35
+        );
+
+        gain.gain.setValueAtTime(
+            0.15,
+            this.ctx.currentTime
+        );
+
+        gain.gain.linearRampToValueAtTime(
+            0,
+            this.ctx.currentTime + 0.35
+        );
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.35);
+    }
+
+    startMusic() {
+
+        if (this.isPlayingMusic) return;
+
+        this.isPlayingMusic = true;
+
+        this.resumeContext();
+
+        const notes = [
+            261.63, 523.25, 392.00, 329.63,
+            523.25, 392.00, 329.63, 261.63,
+            277.18, 554.37, 415.30, 349.23,
+            554.37, 415.30, 349.23, 277.18
+        ];
+
+        let noteIndex = 0;
+
+        const playNextNote = () => {
+
+            if (!this.isPlayingMusic) return;
+
+            let osc = this.ctx.createOscillator();
+            let gain = this.ctx.createGain();
+
+            osc.type = 'square';
+
+            osc.frequency.setValueAtTime(
+                notes[noteIndex],
+                this.ctx.currentTime
+            );
+
+            gain.gain.setValueAtTime(
+                0.02,
+                this.ctx.currentTime
+            );
+
+            gain.gain.linearRampToValueAtTime(
+                0,
+                this.ctx.currentTime + 0.12
+            );
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+
+            osc.start();
+            osc.stop(this.ctx.currentTime + 0.12);
+
+            noteIndex =
+                (noteIndex + 1) % notes.length;
+        };
+
+        this.musicTimer =
+            setInterval(playNextNote, 140);
+    }
+
+    stopMusic() {
+
+        this.isPlayingMusic = false;
+
+        if (this.musicTimer) {
+            clearInterval(this.musicTimer);
+        }
+    }
+}
+
+
+/* =========================================================
+   ESCENA DE MENÚ
+========================================================= */
+
+class MenuScene extends Phaser.Scene {
+
+    constructor() {
+        super('MenuScene');
+    }
+
+    create() {
+
+        const width = GRID_WIDTH * TILE_SIZE;
+        const height = GRID_HEIGHT * TILE_SIZE + OFFSET_Y;
+
+        this.cameras.main.setBackgroundColor('#050505');
+
+        this.add.text(
+            width / 2,
+            height / 2 - 130,
+            'PAC-MAN',
+            {
+                fontSize: '46px',
+                fill: '#ffff00',
+                fontFamily: 'monospace',
+                fontStyle: 'bold'
+            }
+        ).setOrigin(0.5);
+
+        // Pac-Man decorativo (dibujado con Graphics, no depende de las texturas del juego)
+        const pac = this.add.graphics();
+        pac.fillStyle(0xffff00, 1);
+        pac.slice(
+            width / 2 - 130,
+            height / 2 - 30,
+            20,
+            Phaser.Math.DegToRad(30),
+            Phaser.Math.DegToRad(330),
+            false
+        );
+        pac.fillPath();
+
+        // Fantasmas decorativos
+        const ghostColors = [0xff0000, 0xffb8ff, 0x00ffff, 0xffb852];
+
+        ghostColors.forEach((color, i) => {
+
+            const gx = width / 2 - 70 + i * 45;
+            const gy = height / 2 - 30;
+
+            const gg = this.add.graphics();
+
+            gg.fillStyle(color, 1);
+            gg.fillRoundedRect(gx - 14, gy - 16, 28, 30, 8);
+
+            gg.fillStyle(0xffffff, 1);
+            gg.fillCircle(gx - 6, gy - 8, 5);
+            gg.fillCircle(gx + 6, gy - 8, 5);
+
+            gg.fillStyle(0x0000ff, 1);
+            gg.fillCircle(gx - 6, gy - 8, 2.5);
+            gg.fillCircle(gx + 6, gy - 8, 2.5);
+        });
+
+        this.add.text(
+            width / 2,
+            height / 2 + 25,
+            'FLECHAS PARA MOVERTE',
+            {
+                fontSize: '14px',
+                fill: '#ffffff',
+                fontFamily: 'monospace'
+            }
+        ).setOrigin(0.5);
+
+        const prompt = this.add.text(
+            width / 2,
+            height / 2 + 65,
+            'PRESIONA ESPACIO O CLIC PARA JUGAR',
+            {
+                fontSize: '15px',
+                fill: '#00ff00',
+                fontFamily: 'monospace'
+            }
+        ).setOrigin(0.5);
+
+        this.tweens.add({
+            targets: prompt,
+            alpha: 0.2,
+            duration: 500,
+            yoyo: true,
+            repeat: -1
+        });
+
+        const startGame = () => {
+            this.scene.start('MainScene');
+        };
+
+        this.input.keyboard.once('keydown-SPACE', startGame);
+        this.input.once('pointerdown', startGame);
+    }
+}
+
+
+/* =========================================================
+   ESCENA PRINCIPAL
+========================================================= */
+
+class MainScene extends Phaser.Scene {
+
+    constructor() {
+        super('MainScene');
+    }
+
+
+    preload() {
+        this.generatePixelAssets();
+    }
+
+
+    create() {
+
+        this.sfx = new SoundEffects();
+
+        this.score = 0;
+
+        this.level = 1;
+
+        this.eatenDots = 0;
+
+        this.totalDots = 0;
+
+        this.isFrightened = false;
+
+        this.isSpeedBoost = false;
+
+        this.isFrozen = false;
+
+        this.gameFinished = false;
+
+        this.gameOverShown = false;
+
+        this.ghostEatCombo = 0;
+
+        this.flashEvent = null;
+
+        this.frightenedFlashTimer = null;
+
+        this.setupUI();
+
+        this.createLevel();
+
+        this.input.keyboard.once('keydown', () => {
+            this.sfx.startMusic();
+        });
+
+        this.cursors =
+            this.input.keyboard.createCursorKeys();
+    }
+
+
+    /* =====================================================
+       UI
+    ===================================================== */
+
+    setupUI() {
+
+        this.scoreText = this.add.text(
+            12,
+            5,
+            'SCORE: 0',
+            {
+                fontSize: '18px',
+                fill: '#ffffff',
+                fontFamily: 'monospace'
+            }
+        );
+
+        this.levelText = this.add.text(
+            300,
+            5,
+            'NIVEL: 1',
+            {
+                fontSize: '18px',
+                fill: '#ffffff',
+                fontFamily: 'monospace'
+            }
+        );
+
+        this.powerText = this.add.text(
+            570,
+            5,
+            '',
+            {
+                fontSize: '16px',
+                fill: '#ffffff',
+                fontFamily: 'monospace'
+            }
+        );
+    }
+
+
+    /* =====================================================
+       CREAR NIVEL
+    ===================================================== */
+
+    createLevel() {
+
+        this.map = maps[this.level - 1];
+
+        this.eatenDots = 0;
+        this.totalDots = 0;
+
+        this.isFrightened = false;
+        this.isSpeedBoost = false;
+        this.isFrozen = false;
+
+        this.ghostEatCombo = 0;
+
+        this.requestedDir = null;
+
+        this.currentDir =
+            new Phaser.Math.Vector2(0, 0);
+
+        this.walls =
+            this.physics.add.staticGroup();
+
+        this.dots =
+            this.physics.add.staticGroup();
+
+        this.powers =
+            this.physics.add.staticGroup();
+
+        this.speedPowers =
+            this.physics.add.staticGroup();
+
+        this.freezePowers =
+            this.physics.add.staticGroup();
+
+
+        /* =================================================
+           CONSTRUIR MAPA
+        ================================================= */
+
+        for (
+            let r = 0;
+            r < GRID_HEIGHT;
+            r++
+        ) {
+
+            for (
+                let c = 0;
+                c < GRID_WIDTH;
+                c++
+            ) {
+
+                let x =
+                    c * TILE_SIZE +
+                    TILE_SIZE / 2;
+
+                let y =
+                    r * TILE_SIZE +
+                    TILE_SIZE / 2 +
+                    OFFSET_Y;
+
+
+                if (this.map[r][c] === 1) {
+
+                    this.walls.create(
+                        x,
+                        y,
+                        'wall'
+                    );
+
+                } else if (
+                    this.map[r][c] === 0
+                ) {
+
+                    this.dots.create(
+                        x,
+                        y,
+                        'dot'
+                    );
+
+                    this.totalDots++;
+
+                } else if (
+                    this.map[r][c] === 2
+                ) {
+
+                    this.powers.create(
+                        x,
+                        y,
+                        'power'
+                    );
+
+                    this.totalDots++;
+
+                } else if (
+                    this.map[r][c] === 3
+                ) {
+
+                    /*
+                     * Los 3 del mapa siguen siendo
+                     * espacios libres/túneles.
+                     */
+
+                }
+            }
+        }
+
+        /*
+         * Las bolitas de poder parpadean como en el
+         * Pac-Man original.
+         */
+        this.powers.children.iterate(p => {
+
+            this.tweens.add({
+                targets: p,
+                alpha: 0.2,
+                duration: 250,
+                yoyo: true,
+                repeat: -1
+            });
+        });
+
+
+        /* =================================================
+           POWER UPS EXTRA
+        ================================================= */
+
+        this.createExtraPowerUps();
+
+
+        /* =================================================
+           PAC-MAN
+        ================================================= */
+
+        const startX =
+            9 * TILE_SIZE +
+            TILE_SIZE / 2;
+
+        const startY =
+            16 * TILE_SIZE +
+            TILE_SIZE / 2 +
+            OFFSET_Y;
+
+
+        this.pacman =
+            this.physics.add.sprite(
+                startX,
+                startY,
+                'pacman'
+            );
+
+        this.pacman.setCollideWorldBounds(false); // Desactivado para permitir el paso por el túnel
+
+        /*
+         * Cada nivel es ligeramente más rápido.
+         */
+        this.pacman.speed =
+            140 +
+            (this.level - 1) * 5;
+
+        this.pacman.baseSpeed =
+            this.pacman.speed;
+
+        this.pacman.body.setSize(
+            20,
+            20
+        );
+
+
+        /* =================================================
+           FANTASMAS
+        ================================================= */
+
+        this.ghosts =
+            this.physics.add.group();
+
+        const ghostSpeedBonus =
+            (this.level - 1) * 8;
+
+
+        const ghostConfigs = [
+
+            {
+                key: 'ghost_red',
+                defaultKey: 'ghost_red',
+                x: 9,
+                y: 9,
+                speed: 90,
+                waypoints: [
+                    {x: 17, y: 1},
+                    {x: 17, y: 5},
+                    {x: 12, y: 5},
+                    {x: 12, y: 1}
+                ]
+            },
+
+            {
+                key: 'ghost_pink',
+                defaultKey: 'ghost_pink',
+                x: 8,
+                y: 10,
+                speed: 85,
+                waypoints: [
+                    {x: 1, y: 1},
+                    {x: 6, y: 1},
+                    {x: 6, y: 5},
+                    {x: 1, y: 5}
+                ]
+            },
+
+            {
+                key: 'ghost_cyan',
+                defaultKey: 'ghost_cyan',
+                x: 9,
+                y: 10,
+                speed: 80,
+                waypoints: [
+                    {x: 17, y: 15},
+                    {x: 17, y: 19},
+                    {x: 12, y: 19},
+                    {x: 12, y: 15}
+                ]
+            },
+
+            {
+                key: 'ghost_orange',
+                defaultKey: 'ghost_orange',
+                x: 10,
+                y: 10,
+                speed: 75,
+                waypoints: [
+                    {x: 1, y: 15},
+                    {x: 6, y: 15},
+                    {x: 6, y: 19},
+                    {x: 1, y: 19}
+                ]
+            }
+        ];
+
+
+        ghostConfigs.forEach(cfg => {
+
+            let gx =
+                cfg.x * TILE_SIZE +
+                TILE_SIZE / 2;
+
+            let gy =
+                cfg.y * TILE_SIZE +
+                TILE_SIZE / 2 +
+                OFFSET_Y;
+
+
+            let ghost =
+                this.ghosts.create(
+                    gx,
+                    gy,
+                    cfg.key
+                );
+
+
+            ghost.defaultKey =
+                cfg.defaultKey;
+
+            ghost.body.setSize(
+                20,
+                20
+            );
+
+            ghost.setCollideWorldBounds(false); // Desactivado para permitir el paso por el túnel
+
+
+            ghost.speed =
+                cfg.speed +
+                ghostSpeedBonus;
+
+
+            ghost.spawnPos = {
+                x: gx,
+                y: gy
+            };
+
+
+            ghost.waypoints =
+                cfg.waypoints;
+
+            ghost.waypointIndex = 0;
+
+            ghost.isEyes = false;
+
+
+            ghost.currentDirection =
+                new Phaser.Math.Vector2(
+                    1,
+                    0
+                );
+        });
+
+
+        /* =================================================
+           COLISIONES
+        ================================================= */
+
+        this.physics.add.collider(
+            this.pacman,
+            this.walls
+        );
+
+        this.physics.add.collider(
+            this.ghosts,
+            this.walls
+        );
+
+
+        this.physics.add.overlap(
+            this.pacman,
+            this.dots,
+            this.eatDot,
+            null,
+            this
+        );
+
+
+        this.physics.add.overlap(
+            this.pacman,
+            this.powers,
+            this.eatPower,
+            null,
+            this
+        );
+
+
+        this.physics.add.overlap(
+            this.pacman,
+            this.speedPowers,
+            this.eatSpeedPower,
+            null,
+            this
+        );
+
+
+        this.physics.add.overlap(
+            this.pacman,
+            this.freezePowers,
+            this.eatFreezePower,
+            null,
+            this
+        );
+
+
+        this.physics.add.overlap(
+            this.pacman,
+            this.ghosts,
+            this.handleGhostCollision,
+            null,
+            this
+        );
+
+
+        this.setupFruit();
+
+
+        this.updateLevelText();
+
+        this.updatePowerText();
+    }
+
+
+    /* =====================================================
+       POWER UPS EXTRA
+    ===================================================== */
+
+    createExtraPowerUps() {
+
+        const powerPositions = [
+
+            {
+                type: 'speed',
+                x: 3,
+                y: 4
+            },
+
+            {
+                type: 'freeze',
+                x: 15,
+                y: 14
+            }
+        ];
+
+
+        if (this.level >= 3) {
+
+            powerPositions.push({
+                type: 'speed',
+                x: 15,
+                y: 4
+            });
+        }
+
+
+        if (this.level >= 4) {
+
+            powerPositions.push({
+                type: 'freeze',
+                x: 3,
+                y: 14
+            });
+        }
+
+
+        powerPositions.forEach(power => {
+
+            if (
+                this.map[power.y] &&
+                this.map[power.y][power.x] !== 1
+            ) {
+
+                const x =
+                    power.x * TILE_SIZE +
+                    TILE_SIZE / 2;
+
+                const y =
+                    power.y * TILE_SIZE +
+                    TILE_SIZE / 2 +
+                    OFFSET_Y;
+
+
+                if (power.type === 'speed') {
+
+                    this.speedPowers.create(
+                        x,
+                        y,
+                        'speed_power'
+                    );
+
+                } else {
+
+                    this.freezePowers.create(
+                        x,
+                        y,
+                        'freeze_power'
+                    );
+                }
+            }
+        });
+    }
+
+
+    /* =====================================================
+       FRUTA BONUS (estilo Pac-Man original)
+    ===================================================== */
+
+    setupFruit() {
+
+        this.fruitSpawnsDone = 0;
+
+        this.fruitThreshold1 =
+            Math.floor(this.totalDots * 0.35);
+
+        this.fruitThreshold2 =
+            Math.floor(this.totalDots * 0.7);
+
+        const fruitTile =
+            this.findFruitTile();
+
+        const fruitIndex =
+            Math.min(
+                this.level - 1,
+                FRUIT_TABLE.length - 1
+            );
+
+        this.currentFruit =
+            FRUIT_TABLE[fruitIndex];
+
+        const fx =
+            fruitTile.c * TILE_SIZE +
+            TILE_SIZE / 2;
+
+        const fy =
+            fruitTile.r * TILE_SIZE +
+            TILE_SIZE / 2 +
+            OFFSET_Y;
+
+        this.fruit =
+            this.physics.add.sprite(
+                fx,
+                fy,
+                this.currentFruit.key
+            );
+
+        this.fruit.setVisible(false);
+
+        this.fruit.body.enable = false;
+
+        this.physics.add.overlap(
+            this.pacman,
+            this.fruit,
+            this.eatFruit,
+            null,
+            this
+        );
+    }
+
+
+    findFruitTile() {
+
+        let best = null;
+        let bestDist = Infinity;
+
+        const targetRow = 13;
+        const targetCol = 9;
+
+        for (let r = 0; r < GRID_HEIGHT; r++) {
+
+            for (let c = 0; c < GRID_WIDTH; c++) {
+
+                if (this.map[r][c] === 3) {
+
+                    const d =
+                        Math.abs(r - targetRow) +
+                        Math.abs(c - targetCol);
+
+                    if (d < bestDist) {
+                        bestDist = d;
+                        best = { r, c };
+                    }
+                }
+            }
+        }
+
+        if (!best) {
+            best = { r: 13, c: 9 };
+        }
+
+        return best;
+    }
+
+
+    showFruit() {
+
+        if (!this.fruit) {
+            return;
+        }
+
+        this.fruit.setVisible(true);
+
+        this.fruit.body.enable = true;
+
+        this.fruitSpawnsDone++;
+
+        if (this.fruitTimer) {
+            this.fruitTimer.remove();
+        }
+
+        this.fruitTimer =
+            this.time.delayedCall(
+                9000,
+                () => {
+                    this.hideFruit();
+                }
+            );
+    }
+
+
+    hideFruit() {
+
+        if (!this.fruit) {
+            return;
+        }
+
+        this.fruit.setVisible(false);
+
+        this.fruit.body.enable = false;
+    }
+
+
+    eatFruit(pacman, fruit) {
+
+        this.score += this.currentFruit.score;
+
+        this.scoreText.setText(
+            'SCORE: ' + this.score
+        );
+
+        this.sfx.playEatGhost();
+
+        if (this.fruitTimer) {
+            this.fruitTimer.remove();
+        }
+
+        this.hideFruit();
+    }
+
+
+    /* =====================================================
+       UPDATE
+    ===================================================== */
+
+    update() {
+
+        if (
+            this.gameFinished ||
+            !this.pacman ||
+            !this.pacman.active
+        ) {
+            return;
+        }
+
+        // Lógica del Túnel Lateral
+        this.checkTunnelPassage(this.pacman);
+
+        if (this.cursors.left.isDown) {
+
+            this.requestedDir =
+                Phaser.Math.Vector2.LEFT;
+
+        } else if (
+            this.cursors.right.isDown
+        ) {
+
+            this.requestedDir =
+                Phaser.Math.Vector2.RIGHT;
+
+        } else if (
+            this.cursors.up.isDown
+        ) {
+
+            this.requestedDir =
+                Phaser.Math.Vector2.UP;
+
+        } else if (
+            this.cursors.down.isDown
+        ) {
+
+            this.requestedDir =
+                Phaser.Math.Vector2.DOWN;
+        }
+
+
+        if (this.requestedDir) {
+
+            this.tryChangeDirection(
+                this.requestedDir
+            );
+        }
+
+
+        const detectionRadius =
+            BASE_DETECTION_RADIUS +
+            (this.level - 1) * 15;
+
+
+        this.ghosts.children.iterate(
+            ghost => {
+
+                if (!ghost || !ghost.active) {
+                    return;
+                }
+
+                this.checkTunnelPassage(ghost);
+
+                /*
+                 * Fantasma comido: solo los ojos
+                 * regresan a la casa (estilo original).
+                 */
+                if (ghost.isEyes) {
+
+                    const distHome =
+                        Phaser.Math.Distance.Between(
+                            ghost.x,
+                            ghost.y,
+                            ghost.spawnPos.x,
+                            ghost.spawnPos.y
+                        );
+
+                    if (distHome < 8) {
+
+                        ghost.isEyes = false;
+
+                        ghost.setTexture(
+                            this.isFrightened
+                                ? 'ghost_vulnerable'
+                                : ghost.defaultKey
+                        );
+
+                    } else {
+
+                        this.moveGhostTileBased(
+                            ghost,
+                            ghost.spawnPos.x,
+                            ghost.spawnPos.y,
+                            true
+                        );
+
+                        return;
+                    }
+                }
+
+
+                let distToPacman =
+                    Phaser.Math.Distance.Between(
+                        ghost.x,
+                        ghost.y,
+                        this.pacman.x,
+                        this.pacman.y
+                    );
+
+
+                let targetX;
+                let targetY;
+
+
+                if (this.isFrightened) {
+
+                    targetX =
+                        ghost.x +
+                        (ghost.x -
+                            this.pacman.x);
+
+                    targetY =
+                        ghost.y +
+                        (ghost.y -
+                            this.pacman.y);
+
+                } else if (
+                    distToPacman <
+                    detectionRadius
+                ) {
+
+                    targetX =
+                        this.pacman.x;
+
+                    targetY =
+                        this.pacman.y;
+
+                } else {
+
+                    let wp =
+                        ghost.waypoints[
+                            ghost.waypointIndex
+                        ];
+
+
+                    targetX =
+                        wp.x * TILE_SIZE +
+                        TILE_SIZE / 2;
+
+
+                    targetY =
+                        wp.y * TILE_SIZE +
+                        TILE_SIZE / 2 +
+                        OFFSET_Y;
+
+
+                    let distToWp =
+                        Phaser.Math.Distance.Between(
+                            ghost.x,
+                            ghost.y,
+                            targetX,
+                            targetY
+                        );
+
+
+                    if (distToWp < 16) {
+
+                        ghost.waypointIndex =
+                            (
+                                ghost.waypointIndex +
+                                1
+                            ) %
+                            ghost.waypoints.length;
+                    }
+                }
+
+
+                this.moveGhostTileBased(
+                    ghost,
+                    targetX,
+                    targetY
+                );
+            }
+        );
+    }
+
+
+    /* =====================================================
+       LÓGICA DEL TÚNEL
+    ===================================================== */
+
+    checkTunnelPassage(entity) {
+        const mapWidth = GRID_WIDTH * TILE_SIZE;
+        
+        // Si sale por el borde izquierdo, reaparece en el borde derecho
+        if (entity.x < -16) {
+            entity.x = mapWidth + 16;
+        } 
+        // Si sale por el borde derecho, reaparece en el borde izquierdo
+        else if (entity.x > mapWidth + 16) {
+            entity.x = -16;
+        }
+    }
+
+
+    /* =====================================================
+       MOVIMIENTO FANTASMAS
+    ===================================================== */
+
+    moveGhostTileBased(
+        ghost,
+        targetX,
+        targetY,
+        isEyes = false
+    ) {
+
+        let speed;
+
+        if (isEyes) {
+
+            speed = 260;
+
+        } else {
+
+            speed =
+                this.isFrightened
+                    ? ghost.speed * 0.6
+                    : ghost.speed;
+
+
+            if (this.isFrozen) {
+                speed *= 0.25;
+            }
+        }
+
+
+        let col =
+            Math.floor(
+                ghost.x / TILE_SIZE
+            );
+
+
+        let row =
+            Math.floor(
+                (ghost.y - OFFSET_Y) /
+                TILE_SIZE
+            );
+
+
+        let tileCenterX =
+            col * TILE_SIZE +
+            TILE_SIZE / 2;
+
+
+        let tileCenterY =
+            row * TILE_SIZE +
+            TILE_SIZE / 2 +
+            OFFSET_Y;
+
+
+        let isNearCenter =
+            Math.abs(
+                ghost.x -
+                tileCenterX
+            ) < 4 &&
+            Math.abs(
+                ghost.y -
+                tileCenterY
+            ) < 4;
+
+
+        if (
+            isNearCenter ||
+            ghost.body.blocked.left ||
+            ghost.body.blocked.right ||
+            ghost.body.blocked.up ||
+            ghost.body.blocked.down
+        ) {
+
+            let validDirs = [];
+
+
+            const dirs = [
+
+                {
+                    dir: Phaser.Math.Vector2.RIGHT,
+                    c: col + 1,
+                    r: row
+                },
+
+                {
+                    dir: Phaser.Math.Vector2.LEFT,
+                    c: col - 1,
+                    r: row
+                },
+
+                {
+                    dir: Phaser.Math.Vector2.DOWN,
+                    c: col,
+                    r: row + 1
+                },
+
+                {
+                    dir: Phaser.Math.Vector2.UP,
+                    c: col,
+                    r: row - 1
+                }
+            ];
+
+
+            dirs.forEach(d => {
+
+                // Permitir ir fuera de los límites de las columnas si está en la fila del túnel (fila 10)
+                if (d.r === 10 && (d.c < 0 || d.c >= GRID_WIDTH)) {
+                    validDirs.push(d);
+                    return;
+                }
+
+                if (
+                    d.r >= 0 &&
+                    d.r < GRID_HEIGHT &&
+                    d.c >= 0 &&
+                    d.c < GRID_WIDTH
+                ) {
+
+                    if (
+                        this.map[d.r][d.c] !== 1
+                    ) {
+
+                        let isOpposite =
+                            (
+                                ghost.currentDirection.x ===
+                                -d.dir.x
+                            ) &&
+                            (
+                                ghost.currentDirection.y ===
+                                -d.dir.y
+                            );
+
+
+                        if (
+                            !isOpposite ||
+                            ghost.body.blocked.left ||
+                            ghost.body.blocked.right ||
+                            ghost.body.blocked.up ||
+                            ghost.body.blocked.down
+                        ) {
+
+                            validDirs.push(d);
+                        }
+                    }
+                }
+            });
+
+
+            if (validDirs.length > 0) {
+
+                let bestDir =
+                    validDirs[0].dir;
+
+                let bestDist =
+                    999999;
+
+
+                validDirs.forEach(d => {
+
+                    let nextX =
+                        d.c * TILE_SIZE +
+                        TILE_SIZE / 2;
+
+
+                    let nextY =
+                        d.r * TILE_SIZE +
+                        TILE_SIZE / 2 +
+                        OFFSET_Y;
+
+
+                    let dist =
+                        Phaser.Math.Distance.Between(
+                            nextX,
+                            nextY,
+                            targetX,
+                            targetY
+                        );
+
+
+                    if (dist < bestDist) {
+
+                        bestDist = dist;
+                        bestDir = d.dir;
+                    }
+                });
+
+
+                if (
+                    ghost.currentDirection !==
+                    bestDir
+                ) {
+
+                    ghost.x =
+                        tileCenterX;
+
+                    ghost.y =
+                        tileCenterY;
+
+                    ghost.currentDirection =
+                        bestDir;
+                }
+            }
+        }
+
+
+        ghost.setVelocity(
+            ghost.currentDirection.x *
+            speed,
+
+            ghost.currentDirection.y *
+            speed
+        );
+    }
+
+
+    /* =====================================================
+       MOVIMIENTO PAC-MAN
+    ===================================================== */
+
+    tryChangeDirection(dir) {
+
+        const isTurningVertical =
+            (
+                this.currentDir.x !== 0 &&
+                dir.y !== 0
+            );
+
+
+        const isTurningHorizontal =
+            (
+                this.currentDir.y !== 0 &&
+                dir.x !== 0
+            );
+
+
+        if (isTurningVertical) {
+
+            let tileX =
+                Math.floor(
+                    this.pacman.x /
+                    TILE_SIZE
+                ) *
+                TILE_SIZE +
+                TILE_SIZE / 2;
+
+
+            if (
+                Math.abs(
+                    this.pacman.x -
+                    tileX
+                ) < 12
+            ) {
+
+                this.pacman.x = tileX;
+
+                this.applyMovement(dir);
+            }
+
+        } else if (
+            isTurningHorizontal
+        ) {
+
+            let tileY =
+                Math.floor(
+                    (
+                        this.pacman.y -
+                        OFFSET_Y
+                    ) /
+                    TILE_SIZE
+                ) *
+                TILE_SIZE +
+                TILE_SIZE / 2 +
+                OFFSET_Y;
+
+
+            if (
+                Math.abs(
+                    this.pacman.y -
+                    tileY
+                ) < 12
+            ) {
+
+                this.pacman.y = tileY;
+
+                this.applyMovement(dir);
+            }
+
+        } else {
+
+            this.applyMovement(dir);
+        }
+    }
+
+
+    applyMovement(dir) {
+
+        this.currentDir = dir;
+
+        this.pacman.setVelocity(
+            dir.x *
+            this.pacman.speed,
+
+            dir.y *
+            this.pacman.speed
+        );
+
+
+        if (dir.x < 0) {
+            this.pacman.angle = 180;
+        }
+
+        if (dir.x > 0) {
+            this.pacman.angle = 0;
+        }
+
+        if (dir.y < 0) {
+            this.pacman.angle = -90;
+        }
+
+        if (dir.y > 0) {
+            this.pacman.angle = 90;
+        }
+    }
+
+
+    /* =====================================================
+       COMER DOT
+    ===================================================== */
+
+    eatDot(pacman, dot) {
+
+        dot.disableBody(
+            true,
+            true
+        );
+
+        this.score += 10;
+
+        this.eatenDots++;
+
+        this.scoreText.setText(
+            'SCORE: ' +
+            this.score
+        );
+
+        this.sfx.playDot();
+
+        if (this.fruit) {
+
+            if (
+                this.fruitSpawnsDone === 0 &&
+                this.eatenDots >= this.fruitThreshold1
+            ) {
+
+                this.showFruit();
+
+            } else if (
+                this.fruitSpawnsDone === 1 &&
+                this.eatenDots >= this.fruitThreshold2
+            ) {
+
+                this.showFruit();
+            }
+        }
+
+        this.checkWin();
+    }
+
+
+    /* =====================================================
+       POWER CLÁSICO (estilo Pac-Man original)
+    ===================================================== */
+
+    eatPower(pacman, power) {
+
+        power.disableBody(
+            true,
+            true
+        );
+
+        this.score += 50;
+
+        this.eatenDots++;
+
+        this.scoreText.setText(
+            'SCORE: ' +
+            this.score
+        );
+
+        this.sfx.playPower();
+
+
+        this.isFrightened = true;
+
+        this.ghostEatCombo = 0;
+
+
+        this.ghosts.children.iterate(
+            ghost => {
+
+                if (!ghost.isEyes) {
+
+                    ghost.setTexture(
+                        'ghost_vulnerable'
+                    );
+                }
+            }
+        );
+
+
+        this.updatePowerText();
+
+
+        if (this.frightenedTimer) {
+            this.frightenedTimer.remove();
+        }
+
+        if (this.frightenedFlashTimer) {
+            this.frightenedFlashTimer.remove();
+        }
+
+        this.stopFrightenedFlash();
+
+
+        const duration =
+            Math.max(
+                3500,
+                7000 -
+                (this.level - 1) * 600
+            );
+
+        /*
+         * A 2 segundos de que termine el modo vulnerable,
+         * los fantasmas parpadean azul/blanco como aviso,
+         * igual que en el juego original.
+         */
+        const flashStart =
+            Math.max(0, duration - 2000);
+
+        this.frightenedFlashTimer =
+            this.time.delayedCall(
+                flashStart,
+                () => {
+                    this.startFrightenedFlash();
+                }
+            );
+
+
+        this.frightenedTimer =
+            this.time.delayedCall(
+                duration,
+                () => {
+
+                    this.isFrightened =
+                        false;
+
+                    this.stopFrightenedFlash();
+
+                    this.ghosts.children.iterate(
+                        ghost => {
+
+                            if (!ghost.isEyes) {
+
+                                ghost.setTexture(
+                                    ghost.defaultKey
+                                );
+                            }
+                        }
+                    );
+
+                    this.updatePowerText();
+                }
+            );
+
+
+        this.checkWin();
+    }
+
+
+    /* =====================================================
+       PARPADEO DE AVISO (fantasmas vulnerables)
+    ===================================================== */
+
+    startFrightenedFlash() {
+
+        this.stopFrightenedFlash();
+
+        this._flashOn = false;
+
+        this.flashEvent =
+            this.time.addEvent({
+                delay: 200,
+                loop: true,
+                callback: () => {
+
+                    this._flashOn =
+                        !this._flashOn;
+
+                    this.ghosts.children.iterate(
+                        ghost => {
+
+                            if (!ghost.isEyes) {
+
+                                ghost.setTexture(
+                                    this._flashOn
+                                        ? 'ghost_flash'
+                                        : 'ghost_vulnerable'
+                                );
+                            }
+                        }
+                    );
+                }
+            });
+    }
+
+
+    stopFrightenedFlash() {
+
+        if (this.flashEvent) {
+            this.flashEvent.remove();
+            this.flashEvent = null;
+        }
+    }
+
+
+    /* =====================================================
+       POWER DE VELOCIDAD
+    ===================================================== */
+
+    eatSpeedPower(
+        pacman,
+        power
+    ) {
+
+        power.disableBody(
+            true,
+            true
+        );
+
+
+        this.score += 75;
+
+
+        this.scoreText.setText(
+            'SCORE: ' +
+            this.score
+        );
+
+
+        this.sfx.playSpeedPower();
+
+
+        this.isSpeedBoost = true;
+
+
+        this.pacman.speed =
+            this.pacman.baseSpeed *
+            1.65;
+
+
+        this.updatePowerText();
+
+
+        if (this.speedTimer) {
+            this.speedTimer.remove();
+        }
+
+
+        this.speedTimer =
+            this.time.delayedCall(
+                6000,
+                () => {
+
+                    this.isSpeedBoost =
+                        false;
+
+                    this.pacman.speed =
+                        this.pacman.baseSpeed;
+
+                    this.updatePowerText();
+                }
+            );
+    }
+
+
+    /* =====================================================
+       POWER DE CONGELACIÓN
+    ===================================================== */
+
+    eatFreezePower(
+        pacman,
+        power
+    ) {
+
+        power.disableBody(
+            true,
+            true
+        );
+
+
+        this.score += 100;
+
+
+        this.scoreText.setText(
+            'SCORE: ' +
+            this.score
+        );
+
+
+        this.sfx.playFreezePower();
+
+
+        this.isFrozen = true;
+
+
+        this.updatePowerText();
+
+
+        if (this.freezeTimer) {
+            this.freezeTimer.remove();
+        }
+
+
+        this.freezeTimer =
+            this.time.delayedCall(
+                5000,
+                () => {
+
+                    this.isFrozen =
+                        false;
+
+                    this.updatePowerText();
+                }
+            );
+    }
+
+
+    /* =====================================================
+       COLISIÓN FANTASMA
+    ===================================================== */
+
+    handleGhostCollision(
+        pacman,
+        ghost
+    ) {
+
+        /*
+         * Los "ojos" que regresan a casa no
+         * dañan a Pac-Man (estilo original).
+         */
+        if (ghost.isEyes) {
+            return;
+        }
+
+        if (this.isFrightened) {
+
+            this.sfx.playEatGhost();
+
+            this.ghostEatCombo =
+                (this.ghostEatCombo || 0) + 1;
+
+            const comboScores =
+                [200, 400, 800, 1600];
+
+            const idx =
+                Math.min(
+                    this.ghostEatCombo - 1,
+                    comboScores.length - 1
+                );
+
+            this.score += comboScores[idx];
+
+            this.scoreText.setText(
+                'SCORE: ' +
+                this.score
+            );
+
+
+            ghost.isEyes = true;
+
+            ghost.setTexture(
+                'ghost_eyes'
+            );
+
+
+        } else {
+
+            this.sfx.playGameOver();
+
+            this.gameFinished = true;
+
+            this.physics.pause();
+
+            this.pacman.setTint(
+                0xff0000
+            );
+
+            this.showGameOverScreen(false);
+        }
+    }
+
+
+    /* =====================================================
+       PANTALLA DE FIN DE JUEGO / VICTORIA
+    ===================================================== */
+
+    showGameOverScreen(won) {
+
+        if (this.gameOverShown) {
+            return;
+        }
+
+        this.gameOverShown = true;
+
+        this.sfx.stopMusic();
+
+        const width = GRID_WIDTH * TILE_SIZE;
+        const height = GRID_HEIGHT * TILE_SIZE + OFFSET_Y;
+
+        const centerX = width / 2;
+        const centerY = height / 2;
+
+        this.add.rectangle(
+            centerX,
+            centerY,
+            width,
+            height,
+            0x000000,
+            0.75
+        ).setDepth(100);
+
+        this.add.text(
+            centerX,
+            centerY - 40,
+            won ? '¡GANASTE!' : 'GAME OVER',
+            {
+                fontSize: '34px',
+                fill: won ? '#00ff00' : '#ff0000',
+                fontFamily: 'monospace',
+                fontStyle: 'bold'
+            }
+        ).setOrigin(0.5).setDepth(101);
+
+        this.add.text(
+            centerX,
+            centerY + 10,
+            'SCORE: ' + this.score,
+            {
+                fontSize: '20px',
+                fill: '#ffffff',
+                fontFamily: 'monospace'
+            }
+        ).setOrigin(0.5).setDepth(101);
+
+        const prompt = this.add.text(
+            centerX,
+            centerY + 50,
+            'PRESIONA ESPACIO PARA REINICIAR',
+            {
+                fontSize: '15px',
+                fill: '#ffff00',
+                fontFamily: 'monospace'
+            }
+        ).setOrigin(0.5).setDepth(101);
+
+        this.tweens.add({
+            targets: prompt,
+            alpha: 0.2,
+            duration: 500,
+            yoyo: true,
+            repeat: -1
+        });
+
+        const restart = () => {
+            this.scene.restart();
+        };
+
+        this.input.keyboard.once('keydown-SPACE', restart);
+        this.input.once('pointerdown', restart);
+    }
+
+
+    /* =====================================================
+       GANAR NIVEL
+    ===================================================== */
+
+    checkWin() {
+
+        if (
+            this.eatenDots >=
+            this.totalDots
+        ) {
+
+            this.completeLevel();
+        }
+    }
+
+
+    completeLevel() {
+
+        if (this.gameFinished) {
+            return;
+        }
+
+
+        this.physics.pause();
+
+
+        this.pacman.setVelocity(
+            0,
+            0
+        );
+
+
+        this.pacman.setTint(
+            0x00ff00
+        );
+
+
+        this.sfx.stopMusic();
+
+
+        if (
+            this.level >= maps.length
+        ) {
+
+            this.gameFinished = true;
+
+            this.levelText.setText(
+                '¡TODOS LOS NIVELES!'
+            );
+
+            this.showGameOverScreen(true);
+
+            return;
+        }
+
+
+        this.scoreText.setText(
+            '¡NIVEL ' +
+            this.level +
+            ' COMPLETADO!'
+        );
+
+
+        this.time.delayedCall(
+            1800,
+            () => {
+
+                this.nextLevel();
+            }
+        );
+    }
+
+
+    /* =====================================================
+       SIGUIENTE NIVEL
+    ===================================================== */
+
+    nextLevel() {
+
+        this.level++;
+
+
+        if (this.frightenedTimer) {
+            this.frightenedTimer.remove();
+        }
+
+        if (this.speedTimer) {
+            this.speedTimer.remove();
+        }
+
+        if (this.freezeTimer) {
+            this.freezeTimer.remove();
+        }
+
+        if (this.frightenedFlashTimer) {
+            this.frightenedFlashTimer.remove();
+        }
+
+        if (this.fruitTimer) {
+            this.fruitTimer.remove();
+        }
+
+        this.stopFrightenedFlash();
+
+
+        this.children.removeAll(
+            true
+        );
+
+
+        this.physics.resume();
+
+
+        this.setupUI();
+
+
+        this.scoreText.setText(
+            'SCORE: ' +
+            this.score
+        );
+
+
+        this.updateLevelText();
+
+
+        this.sfx.startMusic();
+
+
+        this.createLevel();
+    }
+
+
+    /* =====================================================
+       TEXTO NIVEL
+    ===================================================== */
+
+    updateLevelText() {
+
+        if (!this.levelText) {
+            return;
+        }
+
+        this.levelText.setText(
+            'NIVEL: ' +
+            this.level +
+            ' / ' +
+            maps.length
+        );
+    }
+
+
+    /* =====================================================
+       TEXTO POWER
+    ===================================================== */
+
+    updatePowerText() {
+
+        if (!this.powerText) {
+            return;
+        }
+
+
+        let active = [];
+
+
+        if (this.isFrightened) {
+            active.push('POWER');
+        }
+
+
+        if (this.isSpeedBoost) {
+            active.push('SPEED');
+        }
+
+
+        if (this.isFrozen) {
+            active.push('FREEZE');
+        }
+
+
+        this.powerText.setText(
+            active.join(' + ')
+        );
+    }
+
+
+    /* =====================================================
+       ASSETS PIXEL ART
+    ===================================================== */
+
+    generatePixelAssets() {
+
+        // Evita regenerar texturas ya existentes al reiniciar la escena
+        if (this.textures.exists('pacman')) {
+            return;
+        }
+
+        let g =
+            this.make.graphics({
+                x: 0,
+                y: 0,
+                add: false
+            });
+
+
+        /* ================================================
+           PARED
+        ================================================ */
+
+        g.fillStyle(
+            0x1919a6
+        );
+
+        g.fillRect(
+            0,
+            0,
+            32,
+            32
+        );
+
+        g.fillStyle(
+            0x000000
+        );
+
+        g.fillRect(
+            4,
+            4,
+            24,
+            24
+        );
+
+        g.fillStyle(
+            0x1919a6
+        );
+
+        g.fillRect(
+            8,
+            8,
+            16,
+            16
+        );
+
+        g.generateTexture(
+            'wall',
+            32,
+            32
+        );
+
+        g.clear();
+
+
+        /* ================================================
+           DOT
+        ================================================ */
+
+        g.fillStyle(
+            0xffb8ae
+        );
+
+        g.fillRect(
+            12,
+            12,
+            8,
+            8
+        );
+
+        g.generateTexture(
+            'dot',
+            32,
+            32
+        );
+
+        g.clear();
+
+
+        /* ================================================
+           POWER DOT
+        ================================================ */
+
+        g.fillStyle(
+            0xffb8ae
+        );
+
+        g.fillRect(
+            8,
+            8,
+            16,
+            16
+        );
+
+        g.generateTexture(
+            'power',
+            32,
+            32
+        );
+
+        g.clear();
+
+
+        /* ================================================
+           POWER SPEED
+        ================================================ */
+
+        g.fillStyle(
+            0xffff00
+        );
+
+        g.fillRect(
+            10,
+            4,
+            12,
+            24
+        );
+
+        g.fillRect(
+            6,
+            12,
+            20,
+            8
+        );
+
+        g.fillStyle(
+            0x000000
+        );
+
+        g.fillRect(
+            14,
+            8,
+            4,
+            8
+        );
+
+        g.fillRect(
+            10,
+            16,
+            8,
+            8
+        );
+
+        g.generateTexture(
+            'speed_power',
+            32,
+            32
+        );
+
+        g.clear();
+
+
+        /* ================================================
+           POWER FREEZE
+        ================================================ */
+
+        g.fillStyle(
+            0x00ffff
+        );
+
+        g.fillRect(
+            14,
+            2,
+            4,
+            28
+        );
+
+        g.fillRect(
+            2,
+            14,
+            28,
+            4
+        );
+
+        g.fillRect(
+            6,
+            6,
+            20,
+            20
+        );
+
+        g.fillStyle(
+            0x000000
+        );
+
+        g.fillRect(
+            12,
+            12,
+            8,
+            8
+        );
+
+        g.generateTexture(
+            'freeze_power',
+            32,
+            32
+        );
+
+        g.clear();
+
+
+        /* ================================================
+           PAC-MAN
+        ================================================ */
+
+        g.fillStyle(
+            0xffff00
+        );
+
+        g.fillRect(
+            4,
+            4,
+            24,
+            24
+        );
+
+        g.fillRect(
+            8,
+            0,
+            16,
+            32
+        );
+
+        g.fillRect(
+            0,
+            8,
+            32,
+            16
+        );
+
+        g.fillStyle(
+            0x000000
+        );
+
+        g.fillRect(
+            16,
+            12,
+            16,
+            8
+        );
+
+        g.generateTexture(
+            'pacman',
+            32,
+            32
+        );
+
+        g.clear();
+
+
+        /* ================================================
+           FANTASMAS
+        ================================================ */
+
+        const drawGhost =
+            (color, key) => {
+
+                g.fillStyle(color);
+
+                g.fillRect(
+                    4,
+                    4,
+                    24,
+                    28
+                );
+
+                g.fillRect(
+                    8,
+                    0,
+                    16,
+                    32
+                );
+
+                g.fillRect(
+                    0,
+                    8,
+                    32,
+                    20
+                );
+
+                g.fillStyle(
+                    0xffffff
+                );
+
+                g.fillRect(
+                    4,
+                    8,
+                    8,
+                    8
+                );
+
+                g.fillRect(
+                    20,
+                    8,
+                    8,
+                    8
+                );
+
+                g.fillStyle(
+                    0x0000ff
+                );
+
+                g.fillRect(
+                    4,
+                    12,
+                    4,
+                    4
+                );
+
+                g.fillRect(
+                    20,
+                    12,
+                    4,
+                    4
+                );
+
+                g.generateTexture(
+                    key,
+                    32,
+                    32
+                );
+
+                g.clear();
+            };
+
+
+        drawGhost(
+            0xff0000,
+            'ghost_red'
+        );
+
+        drawGhost(
+            0xffb8ff,
+            'ghost_pink'
+        );
+
+        drawGhost(
+            0x00ffff,
+            'ghost_cyan'
+        );
+
+        drawGhost(
+            0xffb852,
+            'ghost_orange'
+        );
+
+
+        /* ================================================
+           FANTASMA VULNERABLE
+        ================================================ */
+
+        g.fillStyle(
+            0x0000ff
+        );
+
+        g.fillRect(
+            4,
+            4,
+            24,
+            28
+        );
+
+        g.fillRect(
+            8,
+            0,
+            16,
+            32
+        );
+
+        g.fillRect(
+            0,
+            8,
+            32,
+            20
+        );
+
+        g.fillStyle(
+            0xffb8ae
+        );
+
+        g.fillRect(
+            6,
+            10,
+            4,
+            4
+        );
+
+        g.fillRect(
+            22,
+            10,
+            4,
+            4
+        );
+
+        g.fillRect(
+            6,
+            20,
+            20,
+            4
+        );
+
+        g.generateTexture(
+            'ghost_vulnerable',
+            32,
+            32
+        );
+
+        g.clear();
+
+
+        /* ================================================
+           FANTASMA COMIDO - SOLO OJOS
+        ================================================ */
+
+        g.fillStyle(
+            0xffffff
+        );
+
+        g.fillCircle(
+            11,
+            14,
+            5
+        );
+
+        g.fillCircle(
+            21,
+            14,
+            5
+        );
+
+        g.fillStyle(
+            0x0000ff
+        );
+
+        g.fillCircle(
+            11,
+            14,
+            2.5
+        );
+
+        g.fillCircle(
+            21,
+            14,
+            2.5
+        );
+
+        g.generateTexture(
+            'ghost_eyes',
+            32,
+            32
+        );
+
+        g.clear();
+
+
+        /* ================================================
+           FANTASMA VULNERABLE - PARPADEO DE AVISO
+        ================================================ */
+
+        g.fillStyle(
+            0xffffff
+        );
+
+        g.fillRect(
+            4,
+            4,
+            24,
+            28
+        );
+
+        g.fillRect(
+            8,
+            0,
+            16,
+            32
+        );
+
+        g.fillRect(
+            0,
+            8,
+            32,
+            20
+        );
+
+        g.fillStyle(
+            0xff0000
+        );
+
+        g.fillRect(
+            6,
+            10,
+            4,
+            4
+        );
+
+        g.fillRect(
+            22,
+            10,
+            4,
+            4
+        );
+
+        g.fillRect(
+            6,
+            20,
+            20,
+            4
+        );
+
+        g.generateTexture(
+            'ghost_flash',
+            32,
+            32
+        );
+
+        g.clear();
+
+
+        /* ================================================
+           FRUTAS BONUS
+        ================================================ */
+
+        const drawFruit = (drawFn, key) => {
+            drawFn();
+            g.generateTexture(key, 32, 32);
+            g.clear();
+        };
+
+        // Cereza (nivel 1)
+        drawFruit(() => {
+            g.fillStyle(0x228B22);
+            g.fillRect(15, 3, 2, 8);
+            g.fillRect(15, 8, 8, 2);
+            g.fillStyle(0xdd0000);
+            g.fillCircle(12, 21, 7);
+            g.fillCircle(22, 21, 7);
+            g.fillStyle(0xffffff);
+            g.fillCircle(10, 18, 2);
+            g.fillCircle(20, 18, 2);
+        }, 'fruit_cherry');
+
+        // Fresa (nivel 2)
+        drawFruit(() => {
+            g.fillStyle(0x2ecc71);
+            g.fillTriangle(16, 2, 9, 10, 23, 10);
+            g.fillStyle(0xff2244);
+            g.fillCircle(16, 20, 11);
+            g.fillStyle(0xffe066);
+            g.fillCircle(11, 18, 1.5);
+            g.fillCircle(21, 18, 1.5);
+            g.fillCircle(16, 26, 1.5);
+            g.fillCircle(11, 23, 1.5);
+            g.fillCircle(21, 23, 1.5);
+        }, 'fruit_strawberry');
+
+        // Naranja (nivel 3)
+        drawFruit(() => {
+            g.fillStyle(0x2ecc71);
+            g.fillRect(15, 3, 3, 6);
+            g.fillStyle(0xff8c1a);
+            g.fillCircle(16, 18, 11);
+        }, 'fruit_orange');
+
+        // Manzana (nivel 4)
+        drawFruit(() => {
+            g.fillStyle(0x6b4226);
+            g.fillRect(15, 2, 2, 6);
+            g.fillStyle(0x2ecc71);
+            g.fillTriangle(17, 4, 24, 2, 22, 8);
+            g.fillStyle(0xdd1111);
+            g.fillCircle(13, 19, 8);
+            g.fillCircle(20, 19, 8);
+            g.fillStyle(0xffffff);
+            g.fillCircle(12, 16, 1.5);
+        }, 'fruit_apple');
+
+        // Plátano (nivel 5)
+        drawFruit(() => {
+            g.fillStyle(0xffe135);
+            const points = [
+                { x: 8, y: 22, r: 4 },
+                { x: 11, y: 17, r: 4.5 },
+                { x: 15, y: 12, r: 5 },
+                { x: 19, y: 9, r: 5 },
+                { x: 23, y: 8, r: 4 }
+            ];
+            points.forEach(p => g.fillCircle(p.x, p.y, p.r));
+            g.fillStyle(0x6b4226);
+            g.fillCircle(8, 23, 2);
+            g.fillCircle(24, 7, 2);
+        }, 'fruit_banana');
+    }
+}
+
+
+/* =========================================================
+   CONFIGURACIÓN
+========================================================= */
+
+const config = {
+
+    type: Phaser.AUTO,
+
+    width:
+        GRID_WIDTH *
+        TILE_SIZE,
+
+    height:
+        GRID_HEIGHT *
+        TILE_SIZE +
+        OFFSET_Y,
+
+    pixelArt: true,
+
+    physics: {
+
+        default: 'arcade',
+
+        arcade: {
+
+            gravity: {
+                y: 0
+            },
+
+            debug: false
+        }
+    },
+
+    scene: [
+        MenuScene,
+        MainScene
+    ]
+};
+
+
+const game =
+    new Phaser.Game(config);
+
+</script>
+
+</body>
+</html>

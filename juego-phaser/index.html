@@ -1,0 +1,4914 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width,
+                 initial-scale=1.0,
+                 maximum-scale=1.0,
+                 user-scalable=no"
+    >
+
+    <title>Horsebound Valley</title>
+
+
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js"></script>
+
+    <style>
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+
+        html,
+        body {
+            margin: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background:
+                radial-gradient(
+                    circle at 50% 30%,
+                    #304f80 0%,
+                    #151b36 55%,
+                    #070912 100%
+                );
+        }
+
+        body {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #game-wrapper {
+            position: relative;
+
+            width: min(100vw, 1100px);
+            aspect-ratio: 16 / 9;
+            max-height: 100vh;
+
+            overflow: hidden;
+
+            background: #000;
+
+            border: 4px solid #3b2115;
+            border-radius: 10px;
+
+            box-shadow:
+                0 20px 60px rgba(0,0,0,.7),
+                0 0 0 2px #70452d,
+                0 0 45px rgba(255,190,70,.18);
+
+            outline: none;
+        }
+
+        #game-container {
+            width: 100%;
+            height: 100%;
+        }
+
+        canvas {
+            display: block;
+
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+
+        /* =========================================================
+           OVERLAY "TOCA / HAZ CLIC PARA JUGAR"
+           ========================================================= */
+
+        #focus-overlay {
+            position: absolute;
+
+            inset: 0;
+
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            background: rgba(7, 9, 18, 0.45);
+
+            color: #fff4d1;
+
+            font-family: monospace;
+            font-size: 18px;
+            font-weight: bold;
+
+            text-align: center;
+
+            letter-spacing: 1px;
+
+            text-shadow: 0 2px 0 #000;
+
+            cursor: pointer;
+
+            z-index: 60;
+
+            transition: opacity .15s ease;
+        }
+
+        #focus-overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+
+        #main-menu {
+            position: absolute;
+            inset: 0;
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            background:
+                linear-gradient(rgba(13, 24, 34, .18), rgba(22, 12, 17, .55)),
+                linear-gradient(#79b8c0 0%, #a9d5c0 46%, #d8b16b 47%, #6d9a4b 48%, #315d35 100%);
+            color: #fff4d1;
+            font-family: monospace;
+            text-align: center;
+        }
+
+        #main-menu::before,
+        #main-menu::after {
+            content: "";
+            position: absolute;
+            pointer-events: none;
+        }
+
+        #main-menu::before {
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: 46%;
+            background:
+                repeating-linear-gradient(90deg, rgba(255,255,255,.04) 0 3px, transparent 3px 26px),
+                linear-gradient(transparent 0 18%, rgba(23,55,34,.2));
+            opacity: .8;
+        }
+
+        #main-menu::after {
+            width: 190px;
+            height: 80px;
+            left: 8%;
+            top: 18%;
+            background: #f7f0cf;
+            border-radius: 50%;
+            box-shadow: 145px 15px 0 15px #f7f0cf, 610px 55px 0 5px #f7f0cf;
+            opacity: .34;
+            filter: blur(2px);
+        }
+
+        #main-menu.hidden {
+            display: none;
+        }
+
+        .menu-screen {
+            position: relative;
+            z-index: 2;
+            width: min(94%, 760px);
+            min-height: min(90%, 500px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .menu-panel {
+            width: min(92%, 600px);
+            padding: 28px 34px 32px;
+            border: 4px solid #4b2818;
+            border-radius: 18px;
+            background: linear-gradient(rgba(39,25,20,.95), rgba(20,15,18,.97));
+            box-shadow: 0 10px 0 #25130d, 0 0 0 3px #d59b4b, 0 22px 55px rgba(0,0,0,.35);
+        }
+
+        .menu-logo {
+            margin: 0;
+            font-size: clamp(30px, 6vw, 58px);
+            line-height: .95;
+            letter-spacing: 2px;
+            color: #ffe39a;
+            text-shadow: 0 5px 0 #7b3d20, 0 8px 0 #2b1710;
+        }
+
+        .menu-tagline {
+            margin: 12px 0 28px;
+            color: #d8b978;
+            font-size: 14px;
+            letter-spacing: 1px;
+        }
+
+        .menu-button {
+            width: min(100%, 330px);
+            margin: 9px auto;
+            padding: 15px 22px;
+            border: 3px solid #f2bd59;
+            border-radius: 12px;
+            background: linear-gradient(#b96d35, #63341c);
+            color: #fff4d1;
+            font: bold 20px monospace;
+            letter-spacing: 1px;
+            cursor: pointer;
+            box-shadow: 0 5px 0 #180b07, inset 0 0 0 2px rgba(255,255,255,.08);
+            transition: transform .08s ease, filter .08s ease;
+        }
+
+        .menu-button:hover { filter: brightness(1.16); }
+        .menu-button:active { transform: translateY(5px); box-shadow: 0 1px 0 #180b07; }
+
+        .menu-button.secondary {
+            background: linear-gradient(#704d31, #3c261a);
+            font-size: 16px;
+        }
+
+        .level-selector {
+            display: none;
+        }
+
+        .level-selector.visible {
+            display: block;
+        }
+
+        .level-carousel {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin: 18px 0 20px;
+        }
+
+        .level-card {
+            width: min(55vw, 300px);
+            min-height: 190px;
+            padding: 18px 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border: 3px solid #7d542d;
+            border-radius: 16px;
+            background: linear-gradient(rgba(255,235,170,.06), rgba(0,0,0,.18)), #18231d;
+            box-shadow: inset 0 0 0 3px #2d1b13, 0 5px 0 #180b07;
+        }
+
+        .level-number {
+            font-size: 48px;
+            line-height: 1;
+            color: #ffe39a;
+            text-shadow: 0 4px 0 #7b3d20;
+        }
+
+        .level-region {
+            margin-top: 7px;
+            color: #8aff72;
+            font-size: 13px;
+            font-weight: bold;
+            letter-spacing: 2px;
+        }
+
+        .level-name {
+            margin-top: 7px;
+            color: #fff4d1;
+            font-size: 18px;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        .level-description {
+            margin-top: 9px;
+            color: #d8b978;
+            font-size: 11px;
+            line-height: 1.4;
+            max-width: 245px;
+            text-align: center;
+        }
+
+        .horse-selector {
+            display: none;
+        }
+
+        .horse-selector.visible {
+            display: block;
+        }
+
+        .selector-title {
+            margin: 0 0 5px;
+            color: #ffe39a;
+            font-size: clamp(20px, 4vw, 30px);
+            text-shadow: 0 3px 0 #4a2014;
+        }
+
+        .selector-help {
+            margin: 0 0 14px;
+            color: #d8b978;
+            font-size: 12px;
+        }
+
+        .horse-carousel {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin: 10px 0 18px;
+        }
+
+        .carousel-arrow {
+            flex: 0 0 46px;
+            height: 54px;
+            border: 3px solid #d99b4a;
+            border-radius: 10px;
+            background: #3d2519;
+            color: #ffe39a;
+            font: bold 28px monospace;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #180b07;
+        }
+
+        .carousel-arrow:active {
+            transform: translateY(4px);
+            box-shadow: 0 0 0 #180b07;
+        }
+
+        .horse-stage {
+            position: relative;
+            width: min(55vw, 270px);
+            height: 210px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            border: 3px solid #7d542d;
+            border-radius: 16px;
+            background:
+                linear-gradient(rgba(255,235,170,.06), rgba(0,0,0,.16)),
+                #18231d;
+            box-shadow: inset 0 0 0 3px #2d1b13, inset 0 -22px 0 rgba(24,14,9,.35);
+        }
+
+        .horse-preview {
+            width: 135px;
+            height: 135px;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+            transition: transform .15s ease, opacity .15s ease;
+        }
+
+        .horse-name {
+            position: absolute;
+            bottom: 9px;
+            left: 0;
+            right: 0;
+            color: #ffe39a;
+            font-size: 13px;
+            text-shadow: 0 2px 0 #000;
+        }
+
+        .carousel-dots {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            margin: 4px 0 14px;
+        }
+
+        .carousel-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            border: 2px solid #fff0c8;
+            background: #5a3a27;
+        }
+
+        .carousel-dot.active {
+            background: #f2bd59;
+            transform: scale(1.25);
+        }
+
+        .selected-horse-label {
+            margin: 0 0 7px;
+            color: #fff4d1;
+            font-size: 12px;
+        }
+
+        #mobile-controls {
+            position: absolute;
+
+            left: 0;
+            right: 0;
+            bottom: 12px;
+
+            display: none;
+
+            justify-content: space-between;
+            align-items: flex-end;
+
+            padding: 0 18px;
+
+            z-index: 50;
+        }
+
+        .control-group {
+            display: flex;
+            gap: 10px;
+        }
+
+        .touch-btn {
+            width: 64px;
+            height: 64px;
+
+            border: 3px solid #f5c45c;
+            border-radius: 16px;
+
+            background:
+                linear-gradient(
+                    #70482a,
+                    #321b11
+                );
+
+            color: #fff4d1;
+
+            font-family:
+                Arial,
+                sans-serif;
+
+            font-size: 25px;
+            font-weight: bold;
+
+            box-shadow:
+                0 5px 0 #180b07,
+                inset 0 0 0 2px rgba(255,255,255,.1);
+
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .touch-btn.active {
+            transform: translateY(4px);
+
+            background: #a86632;
+
+            box-shadow:
+                0 1px 0 #180b07;
+        }
+
+        #jump-button {
+            width: 76px;
+            height: 76px;
+
+            border-radius: 50%;
+
+            font-size: 29px;
+        }
+
+        @media (max-width: 850px) {
+
+            #mobile-controls {
+                display: flex;
+            }
+
+        }
+
+        @media (max-height: 500px) {
+
+            .touch-btn {
+                width: 52px;
+                height: 52px;
+            }
+
+            #jump-button {
+                width: 62px;
+                height: 62px;
+            }
+
+        }
+
+    </style>
+</head>
+
+<body>
+
+<div id="game-wrapper" tabindex="0">
+
+    <div id="main-menu">
+        <div class="menu-screen">
+            <section class="menu-panel" id="menu-home">
+                <h1 class="menu-logo">HORSEBOUND<br>VALLEY</h1>
+                <p class="menu-tagline">EL VIAJE DEL CABALLITO</p>
+                <button id="menu-play" class="menu-button">▶ JUGAR</button>
+                <button id="menu-choose" class="menu-button secondary">🐴 ELEGIR CABALLO</button>
+                <button id="menu-level" class="menu-button secondary">🗺 ELEGIR NIVEL</button>
+            </section>
+
+            <section class="menu-panel horse-selector" id="horse-selector">
+                <h2 class="selector-title">ELIGE TU CABALLO</h2>
+                <p class="selector-help">◀ ▶ cambia de caballo · elige tu favorito</p>
+
+                <div class="horse-carousel">
+                    <button class="carousel-arrow" id="horse-prev" aria-label="Caballo anterior">◀</button>
+                    <div class="horse-stage">
+                        <canvas id="horse-preview" class="horse-preview" width="135" height="135"></canvas>
+                        <div id="horse-name" class="horse-name">Café</div>
+                    </div>
+                    <button class="carousel-arrow" id="horse-next" aria-label="Caballo siguiente">▶</button>
+                </div>
+
+                <div id="carousel-dots" class="carousel-dots"></div>
+                <p class="selected-horse-label">CABALLO SELECCIONADO</p>
+                <button id="horse-confirm" class="menu-button">✓ ELEGIR ESTE CABALLO</button>
+                <button id="horse-back" class="menu-button secondary">← VOLVER</button>
+            </section>
+
+            <section class="menu-panel level-selector" id="level-selector">
+                <h2 class="selector-title">ELIGE TU NIVEL</h2>
+                <p class="selector-help">◀ ▶ recorre la aventura · selecciona un nivel</p>
+
+                <div class="level-carousel">
+                    <button class="carousel-arrow" id="level-prev" aria-label="Nivel anterior">◀</button>
+                    <div class="level-card" id="level-card">
+                        <div id="level-number" class="level-number">1</div>
+                        <div id="level-region" class="level-region">PRADERA</div>
+                        <div id="level-name" class="level-name">EL PRIMER PASEO</div>
+                        <div id="level-description" class="level-description">Un comienzo tranquilo para el viaje.</div>
+                    </div>
+                    <button class="carousel-arrow" id="level-next" aria-label="Nivel siguiente">▶</button>
+                </div>
+
+                <div id="level-dots" class="carousel-dots"></div>
+                <button id="level-confirm" class="menu-button">✓ JUGAR ESTE NIVEL</button>
+                <button id="level-back" class="menu-button secondary">← VOLVER</button>
+            </section>
+        </div>
+    </div>
+
+    <div id="game-container"></div>
+
+    <div id="focus-overlay">
+        HAZ CLIC AQUÍ<br>PARA ACTIVAR LOS CONTROLES
+    </div>
+
+    <div id="mobile-controls">
+
+        <div class="control-group">
+
+            <button
+                class="touch-btn"
+                id="left-button"
+            >
+                ◀
+            </button>
+
+            <button
+                class="touch-btn"
+                id="right-button"
+            >
+                ▶
+            </button>
+
+        </div>
+
+        <button
+            class="touch-btn"
+            id="jump-button"
+        >
+            ▲
+        </button>
+
+    </div>
+
+</div>
+
+
+<script>
+
+class RetroAudio {
+
+    constructor() {
+
+        this.ctx = null;
+        this.master = null;
+
+    }
+
+
+    init() {
+
+        if (!this.ctx) {
+
+            const AudioContext =
+                window.AudioContext ||
+                window.webkitAudioContext;
+
+            if (!AudioContext) {
+                return;
+            }
+
+            this.ctx =
+                new AudioContext();
+
+            this.master =
+                this.ctx.createGain();
+
+            this.master.gain.value =
+                0.12;
+
+            this.master.connect(
+                this.ctx.destination
+            );
+        }
+
+        if (
+            this.ctx.state ===
+            "suspended"
+        ) {
+
+            this.ctx.resume();
+
+        }
+
+    }
+
+
+    tone(
+        frequency,
+        duration,
+        type = "square",
+        volume = 0.12,
+        endFrequency = null
+    ) {
+
+        this.init();
+
+        if (!this.ctx) {
+            return;
+        }
+
+        const now =
+            this.ctx.currentTime;
+
+        const oscillator =
+            this.ctx.createOscillator();
+
+        const gain =
+            this.ctx.createGain();
+
+        oscillator.type =
+            type;
+
+        oscillator.frequency.setValueAtTime(
+            frequency,
+            now
+        );
+
+        if (endFrequency !== null) {
+
+            oscillator.frequency.linearRampToValueAtTime(
+                endFrequency,
+                now + duration
+            );
+
+        }
+
+        gain.gain.setValueAtTime(
+            volume,
+            now
+        );
+
+        gain.gain.exponentialRampToValueAtTime(
+            0.001,
+            now + duration
+        );
+
+        oscillator.connect(gain);
+
+        gain.connect(
+            this.master
+        );
+
+        oscillator.start(now);
+
+        oscillator.stop(
+            now + duration
+        );
+
+    }
+
+
+    jump() {
+
+        this.tone(
+            180,
+            0.12,
+            "square",
+            0.12,
+            470
+        );
+
+    }
+
+
+    coin() {
+
+        this.tone(
+            900,
+            0.08,
+            "square",
+            0.11,
+            1250
+        );
+
+        setTimeout(() => {
+
+            this.tone(
+                1250,
+                0.12,
+                "square",
+                0.09,
+                1550
+            );
+
+        }, 70);
+
+    }
+
+
+    hurt() {
+
+        this.tone(
+            180,
+            0.25,
+            "sawtooth",
+            0.13,
+            50
+        );
+
+    }
+
+
+    stomp() {
+
+        this.tone(
+            90,
+            0.12,
+            "square",
+            0.13,
+            40
+        );
+
+    }
+
+
+    checkpoint() {
+
+        this.tone(
+            500,
+            0.12,
+            "triangle",
+            0.11,
+            800
+        );
+
+        setTimeout(() => {
+
+            this.tone(
+                800,
+                0.18,
+                "triangle",
+                0.10,
+                1100
+            );
+
+        }, 100);
+
+    }
+
+
+    finish() {
+
+        const notes = [
+            523,
+            659,
+            784,
+            1047
+        ];
+
+        notes.forEach(
+            (note, index) => {
+
+                setTimeout(() => {
+
+                    this.tone(
+                        note,
+                        0.20,
+                        "triangle",
+                        0.13
+                    );
+
+                }, index * 110);
+
+            }
+        );
+
+    }
+
+
+    select() {
+
+        this.tone(
+            440,
+            0.08,
+            "square",
+            0.08,
+            660
+        );
+
+    }
+
+}
+
+const audio =
+    new RetroAudio();
+
+function moveTowards(
+    current,
+    target,
+    maxDelta
+) {
+
+    if (
+        Math.abs(
+            target - current
+        ) <= maxDelta
+    ) {
+
+        return target;
+
+    }
+
+
+    return current +
+        Math.sign(
+            target - current
+        ) * maxDelta;
+
+}
+
+const INPUT = {
+
+    left: false,
+    right: false,
+
+    jump: false,
+    jumpPressed: false
+
+};
+
+
+function setupInput() {
+
+    const keyboard = {
+
+        left: [
+            "ArrowLeft",
+            "a",
+            "A"
+        ],
+
+        right: [
+            "ArrowRight",
+            "d",
+            "D"
+         ],
+
+        jump: [
+            "ArrowUp",
+            "w",
+            "W",
+            " "
+        ]
+
+    };
+
+
+    document.addEventListener(
+        "keydown",
+        event => {
+
+            audio.init();
+
+            if (
+                keyboard.left.includes(
+                    event.key
+                )
+            ) {
+
+                INPUT.left = true;
+
+                event.preventDefault();
+
+            }
+
+
+            if (
+                keyboard.right.includes(
+                    event.key
+                )
+            ) {
+
+                INPUT.right = true;
+
+                event.preventDefault();
+
+            }
+
+
+            if (
+                keyboard.jump.includes(
+                    event.key
+                )
+            ) {
+
+                if (!event.repeat) {
+
+                    INPUT.jumpPressed =
+                        true;
+
+                }
+
+                INPUT.jump =
+                    true;
+
+                event.preventDefault();
+
+            }
+
+        }
+    );
+
+
+    document.addEventListener(
+        "keyup",
+        event => {
+
+            if (
+                keyboard.left.includes(
+                    event.key
+                )
+            ) {
+
+                INPUT.left =
+                    false;
+
+            }
+
+
+            if (
+                keyboard.right.includes(
+                    event.key
+                )
+            ) {
+
+                INPUT.right =
+                    false;
+
+            }
+
+
+            if (
+                keyboard.jump.includes(
+                    event.key
+                )
+            ) {
+
+                INPUT.jump =
+                    false;
+
+            }
+
+        }
+    );
+
+    const wrapper =
+        document.getElementById(
+            "game-wrapper"
+        );
+
+    const overlay =
+        document.getElementById(
+            "focus-overlay"
+        );
+
+
+    function activateGame() {
+
+        audio.init();
+
+        if (wrapper) {
+
+            wrapper.focus();
+
+        }
+
+        window.focus();
+
+        if (overlay) {
+
+            overlay.classList.add(
+                "hidden"
+            );
+
+        }
+
+    }
+
+
+    if (wrapper) {
+
+        wrapper.addEventListener(
+            "pointerdown",
+            activateGame
+        );
+
+        wrapper.focus();
+
+    }
+
+
+    if (overlay) {
+
+        overlay.addEventListener(
+            "pointerdown",
+            activateGame
+        );
+
+    }
+
+
+    window.addEventListener(
+        "load",
+        activateGame
+    );
+
+
+    function bindButton(
+        id,
+        property
+    ) {
+
+        const button =
+            document.getElementById(id);
+
+        if (!button) {
+            return;
+        }
+
+
+        const start =
+            event => {
+
+                event.preventDefault();
+
+                activateGame();
+
+                button.classList.add(
+                    "active"
+                );
+
+                if (
+                    property ===
+                    "jump"
+                ) {
+
+                    INPUT.jumpPressed =
+                        true;
+
+                }
+
+                INPUT[property] =
+                    true;
+
+            };
+
+
+        const end =
+            event => {
+
+                event.preventDefault();
+
+                button.classList.remove(
+                    "active"
+                );
+
+                INPUT[property] =
+                    false;
+
+            };
+
+
+        button.addEventListener(
+            "pointerdown",
+            start
+        );
+
+        button.addEventListener(
+            "pointerup",
+            end
+        );
+
+        button.addEventListener(
+            "pointercancel",
+            end
+        );
+
+        button.addEventListener(
+            "pointerleave",
+            end
+        );
+
+    }
+
+
+    bindButton(
+        "left-button",
+        "left"
+    );
+
+    bindButton(
+        "right-button",
+        "right"
+    );
+
+    bindButton(
+        "jump-button",
+        "jump"
+    );
+
+}
+
+
+setupInput();
+
+
+function generateTextures(scene) {
+
+
+    function createMatrixTexture(
+        key,
+        matrix,
+        palette,
+        scale = 3
+    ) {
+
+        const height =
+            matrix.length;
+
+        const width =
+            matrix[0].length;
+
+
+        const canvas =
+            document.createElement(
+                "canvas"
+            );
+
+        canvas.width =
+            width * scale;
+
+        canvas.height =
+            height * scale;
+
+
+        const ctx =
+            canvas.getContext(
+                "2d"
+            );
+
+        ctx.imageSmoothingEnabled =
+            false;
+
+
+        for (
+            let y = 0;
+            y < height;
+            y++
+        ) {
+
+            for (
+                let x = 0;
+                x < width;
+                x++
+            ) {
+
+                const character =
+                    matrix[y][x];
+
+                if (
+                    character !== " " &&
+                    palette[character]
+                ) {
+
+                    ctx.fillStyle =
+                        palette[character];
+
+                    ctx.fillRect(
+                        x * scale,
+                        y * scale,
+                        scale,
+                        scale
+                    );
+
+                }
+
+            }
+
+        }
+
+
+        scene.textures.addCanvas(
+            key,
+            canvas
+        );
+
+    }
+
+
+    const horsePalette = {
+
+        D: "#9b5225",
+        C: "#f2d09a",
+        B: "#5b2c13",
+        A: "#c87935",
+        H: "#171116"
+
+    };
+
+
+    const sp =
+        n => " ".repeat(
+            Math.max(0, n)
+        );
+
+    const rep =
+        (c, n) => c.repeat(
+            Math.max(0, n)
+        );
+
+    const horseBody = [
+
+        sp(19) + rep("B", 2) + sp(3),
+        sp(17) + rep("D", 5) + sp(2),
+        sp(16) + rep("D", 6) + sp(2),
+        sp(15) + "B" + rep("D", 6) + sp(2),
+        sp(15) + rep("D", 7) + sp(2),
+        sp(15) + rep("D", 5) + rep("C", 3) + sp(1),
+        sp(13) + rep("D", 8) + rep("C", 2) + sp(1),
+        sp(9) + rep("B", 2) + rep("D", 11) + sp(2),
+        sp(6) + rep("B", 2) + rep("D", 14) + sp(2),
+        sp(3) + rep("D", 19) + sp(2),
+        rep("B", 2) + rep("D", 20) + sp(2),
+        rep("B", 3) + rep("D", 19) + sp(2),
+        rep("B", 2) + sp(1) + rep("D", 19) + sp(2)
+
+    ];
+
+
+    /* Patas quietas, de pie */
+
+    const legsIdle = [
+
+        sp(5) + rep("A", 2) + sp(2) + rep("A", 2) + sp(4) + rep("A", 2) + sp(2) + rep("A", 2) + sp(3),
+        sp(5) + rep("A", 2) + sp(2) + rep("A", 2) + sp(4) + rep("A", 2) + sp(2) + rep("A", 2) + sp(3),
+        sp(5) + rep("A", 2) + sp(2) + rep("A", 2) + sp(4) + rep("A", 2) + sp(2) + rep("A", 2) + sp(3),
+        sp(5) + rep("A", 2) + sp(2) + rep("A", 2) + sp(4) + rep("A", 2) + sp(2) + rep("A", 2) + sp(3),
+        sp(5) + rep("A", 2) + sp(2) + rep("A", 2) + sp(4) + rep("A", 2) + sp(2) + rep("A", 2) + sp(3),
+        sp(5) + rep("A", 2) + sp(2) + rep("A", 2) + sp(4) + rep("A", 2) + sp(2) + rep("A", 2) + sp(3),
+        sp(5) + rep("H", 2) + sp(2) + rep("H", 2) + sp(4) + rep("H", 2) + sp(2) + rep("H", 2) + sp(3)
+
+    ];
+
+
+
+    const legsRun1 = [
+
+        sp(3) + rep("A", 2) + sp(2) + rep("A", 2) + sp(8) + rep("A", 2) + sp(2) + rep("A", 2) + sp(1),
+        sp(3) + rep("A", 2) + sp(2) + rep("A", 2) + sp(8) + rep("A", 2) + sp(2) + rep("A", 2) + sp(1),
+        sp(3) + rep("A", 2) + sp(2) + rep("A", 2) + sp(8) + rep("A", 2) + sp(2) + rep("A", 2) + sp(1),
+        sp(3) + rep("A", 2) + sp(2) + rep("A", 2) + sp(8) + rep("A", 2) + sp(2) + rep("A", 2) + sp(1),
+        sp(3) + rep("A", 2) + sp(2) + rep("A", 2) + sp(8) + rep("A", 2) + sp(2) + rep("A", 2) + sp(1),
+        sp(3) + rep("A", 2) + sp(2) + rep("A", 2) + sp(8) + rep("A", 2) + sp(2) + rep("A", 2) + sp(1),
+        sp(3) + rep("H", 2) + sp(2) + rep("H", 2) + sp(8) + rep("H", 2) + sp(2) + rep("H", 2) + sp(1)
+
+    ];
+
+
+    const legsRun2 = [
+
+        sp(7) + rep("A", 2) + sp(2) + rep("A", 2) + sp(1) + rep("A", 2) + sp(2) + rep("A", 2) + sp(4),
+        sp(7) + rep("A", 2) + sp(2) + rep("A", 2) + sp(1) + rep("A", 2) + sp(2) + rep("A", 2) + sp(4),
+        sp(7) + rep("A", 2) + sp(2) + rep("A", 2) + sp(1) + rep("A", 2) + sp(2) + rep("A", 2) + sp(4),
+        sp(7) + rep("A", 2) + sp(2) + rep("A", 2) + sp(1) + rep("A", 2) + sp(2) + rep("A", 2) + sp(4),
+        sp(7) + rep("A", 2) + sp(2) + rep("A", 2) + sp(1) + rep("A", 2) + sp(2) + rep("A", 2) + sp(4),
+        sp(7) + rep("A", 2) + sp(2) + rep("A", 2) + sp(1) + rep("A", 2) + sp(2) + rep("A", 2) + sp(4),
+        sp(7) + rep("H", 2) + sp(2) + rep("H", 2) + sp(1) + rep("H", 2) + sp(2) + rep("H", 2) + sp(4)
+
+    ];
+
+
+
+    const legsJump = [
+
+        sp(6) + rep("A", 3) + sp(6) + rep("A", 3) + sp(6),
+        sp(7) + rep("A", 2) + sp(7) + rep("A", 2) + sp(6),
+        sp(7) + rep("H", 2) + sp(7) + rep("H", 2) + sp(6),
+        sp(24),
+        sp(24),
+        sp(24),
+        sp(24)
+
+    ];
+
+
+
+    const legsHurt = [
+
+        sp(2) + rep("A", 2) + sp(4) + rep("A", 2) + sp(5) + rep("A", 2) + sp(4) + rep("A", 2) + sp(1),
+        sp(2) + rep("A", 2) + sp(4) + rep("A", 2) + sp(5) + rep("A", 2) + sp(4) + rep("A", 2) + sp(1),
+        sp(2) + rep("A", 2) + sp(4) + rep("A", 2) + sp(5) + rep("A", 2) + sp(4) + rep("A", 2) + sp(1),
+        sp(2) + rep("A", 2) + sp(4) + rep("A", 2) + sp(5) + rep("A", 2) + sp(4) + rep("A", 2) + sp(1),
+        sp(2) + rep("H", 2) + sp(4) + rep("H", 2) + sp(5) + rep("H", 2) + sp(4) + rep("H", 2) + sp(1),
+        sp(24),
+        sp(24)
+
+    ];
+
+
+    const horseIdle = horseBody.concat(legsIdle);
+    const horseRun1 = horseBody.concat(legsRun1);
+    const horseRun2 = horseBody.concat(legsRun2);
+    const horseJump = horseBody.concat(legsJump);
+    const horseHurt = horseBody.concat(legsHurt);
+
+
+    createMatrixTexture(
+        "horse_idle",
+        horseIdle,
+        horsePalette,
+        3
+    );
+
+    createMatrixTexture(
+        "horse_run1",
+        horseRun1,
+        horsePalette,
+        3
+    );
+
+    createMatrixTexture(
+        "horse_run2",
+        horseRun2,
+        horsePalette,
+        3
+    );
+
+    createMatrixTexture(
+        "horse_jump",
+        horseJump,
+        horsePalette,
+        3
+    );
+
+    createMatrixTexture(
+        "horse_hurt",
+        horseHurt,
+        horsePalette,
+        3
+    );
+
+
+
+    createMatrixTexture(
+
+        "ground",
+
+        [
+            "GGGGGGGGGGGGGGGG",
+            "GgGgGGggGgGgGgG",
+            "GGGGGGGGGGGGGGGG",
+            "DDDDDDDDDDDDDDDD",
+            "DdDDDDDDdDDDDDDD",
+            "DDDDDDDDDDDDDDDD",
+            "DDDDdDDDDDDDDDDD",
+            "DDDDDDDDDDDDDDDD"
+        ],
+
+        {
+            G: "#4caf36",
+            g: "#8bd34b",
+            D: "#75421f",
+            d: "#4f2c17"
+        },
+
+        4
+
+    );
+
+
+
+    createMatrixTexture(
+
+        "platform",
+
+        [
+            "WWWWWWWWWWWWWWWW",
+            "WwWwWwWwWwWwWwWw",
+            "WWWWWWWWWWWWWWWW",
+            "BBBBBBBBBBBBBBBB",
+            "WBBBBBBBBBBBBBBBW"
+        ],
+
+        {
+            W: "#c77b39",
+            w: "#f0ae58",
+            B: "#62331c"
+        },
+
+        4
+
+    );
+
+    createMatrixTexture(
+
+        "checkpoint",
+
+        [
+            "     GGG     ",
+            "    GGGGG    ",
+            "   GGGGGGG   ",
+            "  GGGGGGGGG  ",
+            " GGGGGGGGGGG ",
+            "GGGGGGGGGGGGG",
+            "     BB      ",
+            "     BB      ",
+            "     BB      ",
+            "     BB      "
+        ],
+
+        {
+            G: "#ffd34d",
+            B: "#5b3019"
+        },
+
+        3
+
+    );
+
+    createMatrixTexture(
+
+        "spikes",
+
+        [
+            "RRRRRRRR",
+            "RWRWRWRW",
+            "RWRWRWRW",
+            "BBBBBBBB"
+        ],
+
+        {
+            R: "#d94a3a",
+            W: "#ffe6b3",
+            B: "#4b2718"
+        },
+
+        4
+
+    );
+
+
+    createMatrixTexture(
+
+        "hay",
+
+        [
+            "  YYYYYYYYY ",
+            " YyYyYyYyYyY",
+            " YYYYYYYYYYY",
+            " YYYSSYYYSSY",
+            " YYYYYYYYYYY",
+            " YyYyYyYyYyY",
+            "  YYYYYYYYY "
+        ],
+
+        {
+            Y: "#e5a63d",
+            y: "#ffd267",
+            S: "#895a2f"
+        },
+
+        4
+
+    );
+
+
+
+    createMatrixTexture(
+
+        "coin",
+
+        [
+            "   YYY   ",
+            " YYYYYYY ",
+            " YY   YY ",
+            " YY   YY ",
+            " YY   YY ",
+            " YYYYYYY ",
+            "   YYY   "
+        ],
+
+        {
+            Y: "#ffd83d"
+        },
+
+        3
+
+    );
+
+
+    createMatrixTexture(
+
+        "gem",
+
+        [
+            "    CC    ",
+            "   CCCC   ",
+            "  CCCCC   ",
+            " CCCCCCCC ",
+            "  CCCCC   ",
+            "   CCCC   ",
+            "    CC    "
+        ],
+
+        {
+            C: "#54e5ff"
+        },
+
+        3
+
+    );
+
+
+    createMatrixTexture(
+
+        "enemy",
+
+        [
+            "   RRRR   ",
+            "  RRRRRR  ",
+            " RRRRRRRR ",
+            "RR RRRR RR",
+            "RRRRRRRRRR",
+            " RR    RR ",
+            "HH      HH"
+        ],
+
+        {
+            R: "#8f3141",
+            H: "#291820"
+        },
+
+        4
+
+    );
+
+
+    createMatrixTexture(
+        "bird",
+        [
+            "    BB    ",
+            "  BBBBBB  ",
+            " BBBBBBBB ",
+            "BBWWBBBBBB",
+            "BBBBBBBBBB",
+            " BB    BB ",
+            "  B    B  "
+        ],
+        {
+            B: "#2d3142",
+            W: "#fff0bd"
+        },
+        3
+    );
+
+
+
+    createMatrixTexture(
+        "poop",
+        [
+            "    P   ",
+            "   PPP  ",
+            "  PPPPP ",
+            " PPPPPP ",
+            "PPPPPPPP"
+        ],
+        {
+            P: "#6b4226"
+        },
+        4
+    );
+
+    createMatrixTexture(
+        "snake",
+        [
+            " GG      ",
+            "GGGG     ",
+            " GGGGGGG ",
+            "   GGGGGG",
+            "      GG ",
+            "    GGG  "
+        ],
+        {
+            G: "#5e9b42"
+        },
+        4
+    );
+
+
+
+    createMatrixTexture(
+        "cityEnemy",
+        [
+            "  PPPPPP  ",
+            " PPPPPPPP ",
+            "PPWWPPWWPP",
+            "PPPPPPPPPP",
+            " PPPPPPPP ",
+            "  PP  PP  ",
+            " PP    PP "
+        ],
+        {
+            P: "#56616e",
+            W: "#f6d36b"
+        },
+        4
+    );
+
+
+    createMatrixTexture(
+        "powerup",
+        [
+            "   WWW   ",
+            " WWWWWWW ",
+            " WWWWWWW ",
+            "WWWWWWWWW",
+            " WWWWWWW ",
+            " WWWWWWW ",
+            "   WWW   "
+        ],
+        {
+            W: "#ffffff"
+        },
+        3
+    );
+
+
+
+    createMatrixTexture(
+
+        "barn",
+
+        [
+            "        RRRR        ",
+            "      RRRRRRRR      ",
+            "    RRRRRRRRRRRR    ",
+            "  RRRRRRRRRRRRRRRR  ",
+            " RRRRRRRRRRRRRRRRRR ",
+            "WWWWWWWWWWWWWWWWWWWW",
+            "WB   B   BB   B   BW",
+            "WB   WXXXXXXXXW   BW",
+            "WB   WXXXXXXXXW   BW",
+            "WB   WXXXXXXXXW   BW",
+            "WB   WXXXXXXXXW   BW",
+            "WB   WXXXXXXXXW   BW",
+            "WB   WXXXXXXXXW   BW"
+        ],
+
+        {
+            R: "#b52c2c",
+            W: "#f4e5bd",
+            B: "#4c291d",
+            X: "#7d211f"
+        },
+
+        3
+
+    );
+
+}
+
+
+const GAME_SETTINGS = {
+    horseColor: 0x9b5225,
+    startLevel: 1
+};
+
+
+class GameScene extends Phaser.Scene {
+
+
+    constructor() {
+
+        super({
+            key: "GameScene"
+        });
+
+    }
+
+
+    init(data) {
+
+        data =
+            data || {};
+
+
+        this.level =
+            data.level || 1;
+
+        this.score =
+            data.score || 0;
+
+        this.lives =
+            data.lives !== undefined
+                ? data.lives
+                : 3;
+
+        this.checkpointX =
+            data.checkpointX || 100;
+
+        this.started =
+            data.started || false;
+
+        this.horseColor =
+            data.horseColor || GAME_SETTINGS.horseColor;
+
+        this.state =
+            "playing";
+
+    }
+
+
+    create() {
+
+        generateTextures(
+            this
+        );
+
+
+
+        const widths = [
+            3400,
+            4200,
+            5000,
+            4300,
+            5000,
+            5800
+        ];
+
+        this.levelWidth =
+            widths[
+                this.level - 1
+            ] || 3400;
+
+
+        this.physics.world.setBounds(
+            0,
+            0,
+            this.levelWidth,
+            540
+        );
+
+
+
+        this.createBackground();
+
+        this.platforms =
+            this.physics.add.staticGroup();
+
+        this.obstacles =
+            this.physics.add.staticGroup();
+
+        this.coins =
+            this.physics.add.group();
+
+        this.gems =
+            this.physics.add.group();
+
+        this.enemies =
+            this.physics.add.group();
+
+        this.birds =
+            this.physics.add.group();
+
+        this.poops =
+            this.physics.add.group();
+
+        this.snakes =
+            this.physics.add.group();
+
+        this.powerUps =
+            this.physics.add.group();
+
+        this.checkpoints =
+            this.physics.add.staticGroup();
+
+
+
+        this.buildLevel();
+
+
+        this.player =
+            this.physics.add.sprite(
+                this.checkpointX,
+                350,
+                "horse_idle"
+            );
+
+
+        this.player.setDepth(
+            20
+        );
+
+        this.player.setTint(
+            this.horseColor
+        );
+
+        this.baseHorseColor =
+            this.horseColor;
+
+
+        this.player.setCollideWorldBounds(
+            false
+        );
+
+
+        this.player.body.setSize(
+            44,
+            52,
+            true
+        );
+
+
+        this.player.setMaxVelocity(
+            380,
+            900
+        );
+
+
+        this.physics.add.collider(
+            this.player,
+            this.platforms
+        );
+
+
+        this.physics.add.collider(
+            this.enemies,
+            this.platforms
+        );
+
+
+        this.physics.add.collider(
+            this.enemies,
+            this.enemies
+        );
+
+        this.physics.add.collider(
+            this.snakes,
+            this.platforms
+        );
+
+        this.physics.add.collider(
+            this.poops,
+            this.platforms,
+            this.poopHitGround,
+            null,
+            this
+        );
+
+        this.physics.add.overlap(
+            this.player,
+            this.birds,
+            this.hitBird,
+            null,
+            this
+        );
+
+        this.physics.add.overlap(
+            this.player,
+            this.poops,
+            this.hitPoop,
+            null,
+            this
+        );
+
+        this.physics.add.overlap(
+            this.player,
+            this.snakes,
+            this.hitEnemy,
+            null,
+            this
+        );
+
+        this.physics.add.overlap(
+            this.player,
+            this.powerUps,
+            this.collectPowerUp,
+            null,
+            this
+        );
+
+
+        this.physics.add.overlap(
+            this.player,
+            this.obstacles,
+            this.hitObstacle,
+            null,
+            this
+        );
+
+
+        this.physics.add.overlap(
+            this.player,
+            this.coins,
+            this.collectCoin,
+            null,
+            this
+        );
+
+
+        this.physics.add.overlap(
+            this.player,
+            this.gems,
+            this.collectGem,
+            null,
+            this
+        );
+
+
+        this.physics.add.overlap(
+            this.player,
+            this.enemies,
+            this.hitEnemy,
+            null,
+            this
+        );
+
+
+        this.physics.add.overlap(
+            this.player,
+            this.checkpoints,
+            this.activateCheckpoint,
+            null,
+            this
+        );
+
+
+        this.physics.add.overlap(
+            this.player,
+            this.finish,
+            this.finishLevel,
+            null,
+            this
+        );
+
+
+
+        this.createAnimations();
+
+
+        this.cameras.main.setBounds(
+            0,
+            0,
+            this.levelWidth,
+            540
+        );
+
+
+        this.cameras.main.startFollow(
+            this.player,
+            true,
+            0.08,
+            0.08
+        );
+
+
+        this.cameras.main.setDeadzone(
+            180,
+            80
+        );
+
+
+
+        this.playerSpeed =
+            320;
+
+        this.acceleration =
+            1800;
+
+        this.airAcceleration =
+            1200;
+
+        this.friction =
+            2300;
+
+        this.jumpPower =
+            520;
+
+        this.coyoteTime =
+            120;
+
+        this.jumpBuffer =
+            120;
+
+        this.maxJumps =
+            2;
+
+        this.jumpsUsed =
+            0;
+
+        this.lastGrounded =
+            -9999;
+
+        this.lastJumpPressed =
+            -9999;
+
+        this.wasGrounded =
+            false;
+
+        this.invulnerableUntil =
+            0;
+
+        this.shieldActive =
+            false;
+
+        this.speedBoostUntil =
+            0;
+
+        this.basePlayerSpeed =
+            320;
+
+        this.facing =
+            1;
+
+
+        this.keyR =
+            this.input.keyboard.addKey(
+                Phaser.Input.Keyboard.KeyCodes.R
+            );
+
+
+        this.createParticles();
+
+
+        this.createUI();
+
+        this.updateUI();
+
+
+
+        if (!this.started) {
+
+            this.state =
+                "title";
+
+            this.showTitle();
+
+        }
+
+    }
+
+
+    createBackground() {
+
+        const city = this.level >= 4;
+
+        const sky = this.add.graphics();
+
+        if (city) {
+            sky.fillGradientStyle(
+                0x151a2f,
+                0x27324b,
+                0x59667c,
+                0x9aa3ad,
+                1
+            );
+        } else {
+            sky.fillGradientStyle(
+                0x172b55,
+                0x244e72,
+                0xe98b4b,
+                0xf8d278,
+                1
+            );
+        }
+
+        sky.fillRect(
+            0,
+            0,
+            this.levelWidth,
+            540
+        );
+
+        sky.setDepth(-100);
+
+        if (city) {
+            const skyline = this.add.graphics();
+
+            for (let x = 0; x < this.levelWidth + 250; x += 180) {
+                const h = 90 + ((x / 180) % 4) * 35;
+                skyline.fillStyle(
+                    [0x22283a, 0x30384d, 0x3c465b, 0x262d40][Math.floor(x / 180) % 4],
+                    1
+                );
+                skyline.fillRect(x, 390 - h, 145, h);
+
+                for (let wx = x + 18; wx < x + 130; wx += 28) {
+                    for (let wy = 410 - h; wy < 380; wy += 30) {
+                        skyline.fillStyle(0xf6d36b, 0.75);
+                        skyline.fillRect(wx, wy, 10, 12);
+                    }
+                }
+            }
+
+            const road = this.add.graphics();
+            road.fillStyle(0x1b1b22, 1);
+            road.fillRect(0, 405, this.levelWidth, 135);
+            road.fillStyle(0x8d8d88, 1);
+            road.fillRect(0, 398, this.levelWidth, 7);
+
+            for (let x = 0; x < this.levelWidth; x += 120) {
+                road.fillStyle(0xe8d27a, 0.9);
+                road.fillRect(x + 20, 468, 65, 6);
+            }
+
+            road.setDepth(-40);
+            skyline.setDepth(-50);
+
+        } else {
+
+            const sun = this.add.graphics();
+            sun.fillStyle(0xffe6a3, 0.9);
+            sun.fillCircle(650, 100, 48);
+            sun.setDepth(-90);
+
+            const farMountains = this.add.graphics();
+            farMountains.fillStyle(0x34476c, 0.75);
+
+            for (let x = -100; x < this.levelWidth + 300; x += 300) {
+                farMountains.beginPath();
+                farMountains.moveTo(x, 390);
+                farMountains.lineTo(
+                    x + 150,
+                    190 + (((x / 100) % 3) * 25)
+                );
+                farMountains.lineTo(x + 300, 390);
+                farMountains.closePath();
+                farMountains.fillPath();
+            }
+
+            farMountains.setDepth(-80);
+
+            const nearMountains = this.add.graphics();
+            nearMountains.fillStyle(0x25354d, 0.9);
+
+            for (let x = -200; x < this.levelWidth + 400; x += 260) {
+                nearMountains.beginPath();
+                nearMountains.moveTo(x, 420);
+                nearMountains.lineTo(x + 120, 275);
+                nearMountains.lineTo(x + 260, 420);
+                nearMountains.closePath();
+                nearMountains.fillPath();
+            }
+
+            nearMountains.setDepth(-70);
+
+            for (let x = 80; x < this.levelWidth; x += 600) {
+                const cloud = this.add.graphics();
+                cloud.fillStyle(0xffffff, 0.16);
+                const y = 75 + ((x / 100) % 3) * 30;
+                cloud.fillCircle(x, y, 25);
+                cloud.fillCircle(x + 30, y - 10, 35);
+                cloud.fillCircle(x + 70, y + 5, 25);
+                cloud.setDepth(-60);
+            }
+
+            const forest = this.add.graphics();
+            forest.fillStyle(0x193a2a, 0.9);
+
+            for (let x = 30; x < this.levelWidth; x += 130) {
+                forest.fillRect(x + 14, 335, 8, 65);
+                forest.fillTriangle(x + 18, 270, x - 20, 350, x + 55, 350);
+                forest.fillTriangle(x + 18, 300, x - 15, 365, x + 50, 365);
+            }
+
+            forest.setDepth(-50);
+        }
+    }
+
+
+    buildLevel() {
+
+        const createGround =
+            (startX, width) => {
+
+                for (
+                    let x = 0;
+                    x < width;
+                    x += 64
+                ) {
+                    const block =
+                        this.platforms.create(
+                            startX + x,
+                            475,
+                            "ground"
+                        );
+
+                    block.refreshBody();
+                    block.setDepth(2);
+                }
+            };
+
+        const createPlatform =
+            (x, y, width) => {
+
+                for (
+                    let p = 0;
+                    p < width;
+                    p += 64
+                ) {
+                    const block =
+                        this.platforms.create(
+                            x + p,
+                            y,
+                            "platform"
+                        );
+
+                    block.refreshBody();
+                    block.setDepth(3);
+                }
+            };
+
+        const createCoin =
+            (x, y, value = 10) => {
+
+                const coin =
+                    this.coins.create(
+                        x,
+                        y,
+                        "coin"
+                    );
+
+                coin.body.allowGravity = false;
+                coin.value = value;
+                coin.setDepth(7);
+            };
+
+        const createGem =
+            (x, y) => {
+
+                const gem =
+                    this.gems.create(
+                        x,
+                        y,
+                        "gem"
+                    );
+
+                gem.body.allowGravity = false;
+                gem.setDepth(7);
+            };
+
+        const createObstacle =
+            (x, y, texture) => {
+
+                const obstacle =
+                    this.obstacles.create(
+                        x,
+                        y,
+                        texture
+                    );
+
+                obstacle.refreshBody();
+                obstacle.setDepth(4);
+            };
+
+        const createEnemy =
+            (x, y, type = "enemy") => {
+
+                const enemy =
+                    this.enemies.create(
+                        x,
+                        y,
+                        type
+                    );
+
+                enemy.setDepth(5);
+                enemy.body.setSize(
+                    type === "cityEnemy" ? 34 : 28,
+                    type === "cityEnemy" ? 28 : 22,
+                    true
+                );
+
+                enemy.speed =
+                    45 +
+                    Math.random() * 25 +
+                    (this.level >= 4 ? 25 : 0);
+
+                enemy.startX = x;
+                enemy.baseY = y;
+                enemy.direction = 1;
+                enemy.patrolRange =
+                    this.level >= 4 ? 130 : 100;
+                enemy.leftLimit = x - enemy.patrolRange;
+                enemy.rightLimit = x + enemy.patrolRange;
+                enemy.walkTime = Math.random() * Math.PI * 2;
+            };
+
+        const createBird =
+            (x, y) => {
+
+                const bird =
+                    this.birds.create(
+                        x,
+                        y,
+                        "bird"
+                    );
+
+                bird.body.allowGravity = false;
+                bird.setDepth(9);
+                bird.startX = x;
+                bird.direction = 1;
+                bird.speed = 55 + Math.random() * 25;
+                bird.patrolRange = 120;
+                bird.leftLimit = x - bird.patrolRange;
+                bird.rightLimit = x + bird.patrolRange;
+                bird.dropTimer = 700 + Math.random() * 700;
+            };
+
+        const createSnake =
+            (x, y) => {
+
+                const snake =
+                    this.snakes.create(
+                        x,
+                        y,
+                        "snake"
+                    );
+
+                snake.setDepth(6);
+                snake.startX = x;
+                snake.baseY = y;
+                snake.direction = 1;
+                snake.speed = 70;
+                snake.patrolRange = 115;
+                snake.leftLimit = x - snake.patrolRange;
+                snake.rightLimit = x + snake.patrolRange;
+                snake.jumpTimer = 900 + Math.random() * 800;
+            };
+
+        const createPowerUp =
+            (x, y, type) => {
+
+                const powerUp =
+                    this.powerUps.create(
+                        x,
+                        y,
+                        "powerup"
+                    );
+
+                powerUp.body.allowGravity = false;
+                powerUp.setDepth(8);
+                powerUp.powerType = type;
+
+                const tint =
+                    type === "shield"
+                        ? 0x67d7ff
+                        : type === "speed"
+                            ? 0xffdc4d
+                            : 0x75e66b;
+
+                powerUp.setTint(tint);
+            };
+
+        const createCheckpoint =
+            x => {
+
+                const checkpoint =
+                    this.checkpoints.create(
+                        x,
+                        420,
+                        "checkpoint"
+                    );
+
+                checkpoint.refreshBody();
+                checkpoint.activated = false;
+                checkpoint.setDepth(5);
+            };
+
+
+        if (this.level === 1) {
+
+            createGround(0, 700);
+            createGround(850, 900);
+            createGround(1900, 1400);
+
+            createPlatform(650, 350, 200);
+            createPlatform(1100, 300, 190);
+            createPlatform(1500, 340, 220);
+
+            createObstacle(430, 430, "spikes");
+            createObstacle(1000, 430, "hay");
+            createObstacle(1380, 430, "spikes");
+            createObstacle(2100, 430, "hay");
+            createObstacle(2700, 430, "spikes");
+
+            createEnemy(1180, 440);
+            createEnemy(2250, 440);
+
+            createCheckpoint(1650);
+
+            [
+                [260, 390],
+                [520, 350],
+                [710, 300],
+                [950, 380],
+                [1200, 250],
+                [1510, 280],
+                [1800, 380],
+                [2150, 380],
+                [2450, 380],
+                [2850, 380]
+            ].forEach(item => createCoin(item[0], item[1]));
+
+            createGem(1580, 270);
+            createPowerUp(760, 285, "speed");
+            createPowerUp(2050, 330, "shield");
+
+            this.createFinish(3150, 390);
+
+        }
+
+        else if (this.level === 2) {
+
+            createGround(0, 550);
+            createGround(720, 650);
+            createGround(1550, 650);
+            createGround(2400, 1800);
+
+            createPlatform(480, 340, 240);
+            createPlatform(1100, 290, 250);
+            createPlatform(1820, 330, 260);
+            createPlatform(2150, 260, 180);
+
+            createObstacle(330, 430, "hay");
+            createObstacle(900, 430, "spikes");
+            createObstacle(1280, 430, "hay");
+            createObstacle(1750, 430, "spikes");
+            createObstacle(2600, 430, "hay");
+            createObstacle(3000, 430, "spikes");
+            createObstacle(3550, 430, "hay");
+
+            createEnemy(1000, 440);
+            createEnemy(1930, 440);
+            createEnemy(2750, 440);
+            createEnemy(3350, 440);
+
+            createBird(800, 180);
+            createBird(1450, 155);
+            createBird(2250, 170);
+            createBird(3200, 145);
+            createBird(3750, 185);
+
+            createCheckpoint(1500);
+            createCheckpoint(2400);
+
+            for (
+                let x = 180;
+                x < 4000;
+                x += 220
+            ) {
+                createCoin(
+                    x,
+                    370 - ((x / 220) % 3) * 35
+                );
+            }
+
+            createGem(1170, 230);
+            createGem(2200, 200);
+
+            createPowerUp(1350, 250, "shield");
+            createPowerUp(2450, 330, "speed");
+            createPowerUp(3500, 330, "life");
+
+            this.createFinish(4050, 390);
+
+        }
+
+
+        else if (this.level === 3) {
+
+            createGround(0, 500);
+            createGround(650, 550);
+            createGround(1350, 600);
+            createGround(2100, 500);
+            createGround(2800, 2500);
+
+            createPlatform(400, 320, 220);
+            createPlatform(950, 270, 220);
+            createPlatform(1600, 300, 220);
+            createPlatform(2200, 240, 220);
+            createPlatform(2550, 320, 220);
+
+            createObstacle(260, 430, "spikes");
+            createObstacle(820, 430, "hay");
+            createObstacle(1450, 430, "spikes");
+            createObstacle(1780, 430, "hay");
+            createObstacle(2250, 430, "spikes");
+            createObstacle(3050, 430, "hay");
+            createObstacle(3500, 430, "spikes");
+            createObstacle(4050, 430, "hay");
+
+            createEnemy(1040, 440);
+            createEnemy(1540, 440);
+            createEnemy(2300, 440);
+            createEnemy(3100, 440);
+            createEnemy(3900, 440);
+
+            createBird(720, 150);
+            createBird(1250, 180);
+            createBird(2000, 135);
+            createBird(3000, 155);
+            createBird(4250, 145);
+
+            createSnake(1150, 440);
+            createSnake(1850, 440);
+            createSnake(2750, 440);
+            createSnake(3650, 440);
+            createSnake(4450, 440);
+
+            createCheckpoint(1250);
+            createCheckpoint(2700);
+            createCheckpoint(3600);
+
+            for (
+                let x = 150;
+                x < 4700;
+                x += 190
+            ) {
+                createCoin(
+                    x,
+                    350 - ((x / 190) % 4) * 30
+                );
+            }
+
+            createGem(960, 205);
+            createGem(1620, 235);
+            createGem(2220, 175);
+            createGem(3000, 250);
+            createGem(3900, 300);
+
+            createPowerUp(900, 220, "speed");
+            createPowerUp(2100, 180, "shield");
+            createPowerUp(3300, 330, "life");
+            createPowerUp(4300, 250, "speed");
+
+            this.createFinish(4800, 390);
+
+        }
+
+
+        else if (this.level === 4) {
+
+            createGround(0, 700);
+            createGround(820, 750);
+            createGround(1700, 1000);
+            createGround(2850, 1450);
+
+            createPlatform(580, 330, 220);
+            createPlatform(1050, 275, 240);
+            createPlatform(1850, 300, 250);
+            createPlatform(2400, 250, 220);
+
+            createObstacle(400, 430, "spikes");
+            createObstacle(930, 430, "hay");
+            createObstacle(1550, 430, "spikes");
+            createObstacle(2150, 430, "hay");
+            createObstacle(3150, 430, "spikes");
+            createObstacle(3700, 430, "hay");
+
+            createEnemy(1100, 440, "cityEnemy");
+            createEnemy(1900, 440, "cityEnemy");
+            createEnemy(3050, 440, "cityEnemy");
+            createEnemy(3650, 440, "cityEnemy");
+
+            createBird(900, 150);
+            createBird(2200, 135);
+            createBird(3300, 160);
+
+            createCheckpoint(1650);
+            createCheckpoint(2800);
+
+            for (let x = 180; x < 4000; x += 210) {
+                createCoin(x, 360 - ((x / 210) % 3) * 35);
+            }
+
+            createGem(1120, 215);
+            createGem(2350, 195);
+
+            createPowerUp(700, 260, "shield");
+            createPowerUp(2050, 220, "speed");
+            createPowerUp(3350, 330, "life");
+
+            this.createFinish(4150, 390);
+
+        }
+
+ 
+        else if (this.level === 5) {
+
+            createGround(0, 600);
+            createGround(730, 600);
+            createGround(1450, 650);
+            createGround(2200, 700);
+            createGround(3000, 2400);
+
+            createPlatform(450, 310, 220);
+            createPlatform(900, 240, 210);
+            createPlatform(1550, 300, 230);
+            createPlatform(2050, 230, 220);
+            createPlatform(2550, 290, 220);
+            createPlatform(3450, 240, 220);
+
+            createObstacle(300, 430, "spikes");
+            createObstacle(820, 430, "hay");
+            createObstacle(1300, 430, "spikes");
+            createObstacle(1800, 430, "hay");
+            createObstacle(2350, 430, "spikes");
+            createObstacle(2900, 430, "hay");
+            createObstacle(3350, 430, "spikes");
+            createObstacle(3950, 430, "hay");
+
+            createEnemy(950, 440, "cityEnemy");
+            createEnemy(1600, 440, "cityEnemy");
+            createEnemy(2450, 440, "cityEnemy");
+            createEnemy(3200, 440, "cityEnemy");
+            createEnemy(3900, 440, "cityEnemy");
+
+            createBird(650, 145);
+            createBird(1450, 120);
+            createBird(2250, 145);
+            createBird(3100, 125);
+            createBird(4000, 150);
+
+            createCheckpoint(1400);
+            createCheckpoint(2950);
+
+            for (let x = 130; x < 5000; x += 180) {
+                createCoin(
+                    x,
+                    350 - ((x / 180) % 4) * 28
+                );
+            }
+
+            createGem(930, 175);
+            createGem(2070, 165);
+            createGem(3470, 175);
+            createPowerUp(1100, 210, "speed");
+            createPowerUp(1950, 190, "shield");
+            createPowerUp(3000, 330, "life");
+            createPowerUp(4200, 250, "shield");
+
+            this.createFinish(4800, 390);
+
+        }
+
+        else {
+
+            createGround(0, 550);
+            createGround(680, 550);
+            createGround(1350, 600);
+            createGround(2070, 650);
+            createGround(2830, 650);
+            createGround(3600, 2200);
+
+            createPlatform(380, 300, 220);
+            createPlatform(820, 225, 220);
+            createPlatform(1450, 290, 220);
+            createPlatform(1900, 220, 220);
+            createPlatform(2350, 285, 220);
+            createPlatform(3000, 230, 240);
+            createPlatform(3500, 280, 220);
+            createPlatform(4200, 220, 230);
+
+            createObstacle(230, 430, "spikes");
+            createObstacle(760, 430, "hay");
+            createObstacle(1250, 430, "spikes");
+            createObstacle(1650, 430, "hay");
+            createObstacle(2150, 430, "spikes");
+            createObstacle(2700, 430, "hay");
+            createObstacle(3250, 430, "spikes");
+            createObstacle(3850, 430, "hay");
+            createObstacle(4550, 430, "spikes");
+            createObstacle(5100, 430, "hay");
+
+            createEnemy(900, 440, "cityEnemy");
+            createEnemy(1500, 440, "cityEnemy");
+            createEnemy(2250, 440, "cityEnemy");
+            createEnemy(3000, 440, "cityEnemy");
+            createEnemy(3800, 440, "cityEnemy");
+            createEnemy(4500, 440, "cityEnemy");
+            createEnemy(5150, 440, "cityEnemy");
+
+            createBird(600, 135);
+            createBird(1150, 120);
+            createBird(1850, 140);
+            createBird(2700, 125);
+            createBird(3400, 140);
+            createBird(4300, 115);
+            createBird(5000, 145);
+
+            createCheckpoint(1300);
+            createCheckpoint(2800);
+            createCheckpoint(3900);
+            createCheckpoint(4800);
+
+            for (let x = 120; x < 5500; x += 165) {
+                createCoin(
+                    x,
+                    350 - ((x / 165) % 4) * 30
+                );
+            }
+
+            createGem(850, 165);
+            createGem(1900, 160);
+            createGem(3000, 175);
+            createGem(4250, 155);
+            createGem(5050, 180);
+
+            createPowerUp(720, 200, "shield");
+            createPowerUp(1500, 220, "speed");
+            createPowerUp(2600, 180, "life");
+            createPowerUp(3450, 220, "shield");
+            createPowerUp(4400, 175, "speed");
+            createPowerUp(5200, 220, "life");
+
+            this.createFinish(5550, 390);
+        }
+    }
+
+
+
+    createFinish(
+        x,
+        y
+    ) {
+
+        this.finish =
+            this.physics.add.staticSprite(
+                x,
+                y,
+                "barn"
+            );
+
+        this.finish.setDepth(
+            5
+        );
+
+        this.finish.refreshBody();
+
+
+        const label =
+            this.add.text(
+                x,
+                y - 125,
+                "META",
+                {
+                    fontFamily:
+                        "monospace",
+
+                    fontSize:
+                        "16px",
+
+                    fontStyle:
+                        "bold",
+
+                    color:
+                        "#fff2a8",
+
+                    stroke:
+                        "#4a2014",
+
+                    strokeThickness:
+                        5
+                }
+            );
+
+
+        label.setOrigin(
+            0.5
+        );
+
+        label.setDepth(
+            10
+        );
+
+    }
+
+
+
+    createAnimations() {
+
+        if (
+            !this.anims.exists(
+                "horse-run"
+            )
+        ) {
+
+            this.anims.create({
+
+                key:
+                    "horse-run",
+
+                frames: [
+
+                    {
+                        key:
+                            "horse_run1"
+                    },
+
+                    {
+                        key:
+                            "horse_idle"
+                    },
+
+                    {
+                        key:
+                            "horse_run2"
+                    }
+
+                ],
+
+                frameRate:
+                    12,
+
+                repeat:
+                    -1
+
+            });
+
+        }
+
+    }
+
+
+
+    createParticles() {
+
+        this.dustEmitter =
+            this.add.particles(
+                0,
+                0,
+                "coin",
+                {
+
+                    speed: {
+                        min: 20,
+                        max: 60
+                    },
+
+                    lifespan:
+                        350,
+
+                    scale: {
+                        start: 0.4,
+                        end: 0
+                    },
+
+                    quantity:
+                        0,
+
+                    gravityY:
+                        180,
+
+                    tint: [
+                        0xe5c28b,
+                        0xa36a3b,
+                        0x73451f
+                    ]
+
+                }
+            );
+
+
+        this.dustEmitter.setDepth(
+            8
+        );
+
+    }
+
+
+    dust(
+        x,
+        y
+    ) {
+
+        if (
+            !this.dustEmitter
+        ) {
+            return;
+        }
+
+
+        this.dustEmitter.emitParticleAt(
+            x,
+            y,
+            4
+        );
+
+    }
+
+
+    createUI() {
+
+        this.ui =
+            this.add.container(
+                0,
+                0
+            );
+
+
+        this.ui.setScrollFactor(
+            0
+        );
+
+        this.ui.setDepth(
+            100
+        );
+
+
+        const panel =
+            this.add.rectangle(
+                400,
+                32,
+                760,
+                48,
+                0x160f16,
+                0.75
+            );
+
+
+        panel.setStrokeStyle(
+            2,
+            0xf2bd59,
+            0.5
+        );
+
+
+        this.ui.add(
+            panel
+        );
+
+
+        this.scoreText =
+            this.add.text(
+                35,
+                20,
+                "",
+                {
+                    fontFamily:
+                        "monospace",
+
+                    fontSize:
+                        "16px",
+
+                    fontStyle:
+                        "bold",
+
+                    color:
+                        "#ffe39a"
+                }
+            );
+
+
+        this.ui.add(
+            this.scoreText
+        );
+
+
+        this.levelText =
+            this.add.text(
+                400,
+                20,
+                "",
+                {
+                    fontFamily:
+                        "monospace",
+
+                    fontSize:
+                        "16px",
+
+                    fontStyle:
+                        "bold",
+
+                    color:
+                        "#ffffff"
+                }
+            );
+
+
+        this.levelText.setOrigin(
+            0.5,
+            0
+        );
+
+
+        this.ui.add(
+            this.levelText
+        );
+
+
+        this.livesText =
+            this.add.text(
+                760,
+                20,
+                "",
+                {
+                    fontFamily:
+                        "monospace",
+
+                    fontSize:
+                        "16px",
+
+                    fontStyle:
+                        "bold",
+
+                    color:
+                        "#ff8c8c"
+                }
+            );
+
+
+        this.livesText.setOrigin(
+            1,
+            0
+        );
+
+
+        this.ui.add(
+            this.livesText
+        );
+
+
+        this.message =
+            this.add.text(
+                400,
+                270,
+                "",
+                {
+                    fontFamily:
+                        "monospace",
+
+                    fontSize:
+                        "18px",
+
+                    fontStyle:
+                        "bold",
+
+                    color:
+                        "#fff8df",
+
+                    stroke:
+                        "#27120d",
+
+                    strokeThickness:
+                        6,
+
+                    align:
+                        "center",
+
+                    lineSpacing:
+                        12
+                }
+            );
+
+
+        this.message.setOrigin(
+            0.5
+        );
+
+
+        this.message.setScrollFactor(
+            0
+        );
+
+
+        this.message.setDepth(
+            200
+        );
+
+    }
+
+
+    updateUI() {
+
+        this.scoreText.setText(
+            "★ " +
+            this.score
+        );
+
+
+        this.levelText.setText(
+            this.level <= 3
+                ? "PRADERA " + this.level + " / 3"
+                : "CIUDAD " + (this.level - 3) + " / 3"
+        );
+
+
+        this.livesText.setText(
+            "♥ " +
+            this.lives
+        );
+
+    }
+
+
+    showTitle() {
+
+        this.message.setText(
+
+            "HORSEBOUND VALLEY\n\n" +
+
+            "EL VIAJE DEL CABALLITO\n\n" +
+
+            "← → / A D    MOVER\n" +
+
+            "ESPACIO / W  SALTAR (x2)\n\n" +
+
+            "TOCA O PULSA PARA COMENZAR"
+
+        );
+
+
+        this.message.setVisible(
+            true
+        );
+
+    }
+
+
+
+    activateCheckpoint(
+        player,
+        checkpoint
+    ) {
+
+        if (
+            checkpoint.activated
+        ) {
+            return;
+        }
+
+
+        checkpoint.activated =
+            true;
+
+
+        checkpoint.setTint(
+            0x8aff72
+        );
+
+
+        this.checkpointX =
+            checkpoint.x;
+
+
+        this.score +=
+            50;
+
+
+        this.updateUI();
+
+
+        audio.checkpoint();
+
+
+        this.floatText(
+            checkpoint.x,
+            checkpoint.y - 70,
+            "+50 CHECKPOINT",
+            "#8aff72"
+        );
+
+    }
+
+
+    collectCoin(
+        player,
+        coin
+    ) {
+
+        if (
+            !coin.active
+        ) {
+            return;
+        }
+
+
+        const value =
+            coin.value || 10;
+
+
+        coin.disableBody(
+            true,
+            true
+        );
+
+
+        this.score +=
+            value;
+
+
+        this.updateUI();
+
+
+        audio.coin();
+
+
+        this.floatText(
+            coin.x,
+            coin.y - 20,
+            "+" + value,
+            "#ffd83d"
+        );
+
+
+        this.dust(
+            coin.x,
+            coin.y
+        );
+
+    }
+
+    collectGem(
+        player,
+        gem
+    ) {
+
+        if (
+            !gem.active
+        ) {
+            return;
+        }
+
+
+        const x =
+            gem.x;
+
+        const y =
+            gem.y;
+
+
+        gem.disableBody(
+            true,
+            true
+        );
+
+
+        this.score +=
+            50;
+
+
+        this.updateUI();
+
+
+        audio.coin();
+
+
+        this.floatText(
+            x,
+            y - 25,
+            "+50 GEMA",
+            "#65eaff"
+        );
+
+
+        this.dust(
+            x,
+            y
+        );
+
+    }
+
+
+    collectPowerUp(
+        player,
+        powerUp
+    ) {
+
+        if (!powerUp.active) {
+            return;
+        }
+
+        const type =
+            powerUp.powerType;
+
+        powerUp.disableBody(
+            true,
+            true
+        );
+
+        audio.coin();
+
+        if (type === "shield") {
+
+            this.shieldActive = true;
+
+            this.floatText(
+                powerUp.x,
+                powerUp.y - 25,
+                "ESCUDO",
+                "#67d7ff"
+            );
+
+        } else if (type === "speed") {
+
+            this.speedBoostUntil =
+                this.time.now + 7000;
+
+            this.playerSpeed =
+                this.basePlayerSpeed * 1.45;
+
+            this.floatText(
+                powerUp.x,
+                powerUp.y - 25,
+                "VELOCIDAD",
+                "#ffdc4d"
+            );
+
+        } else {
+
+            this.lives =
+                Math.min(
+                    this.lives + 1,
+                    5
+                );
+
+            this.updateUI();
+
+            this.floatText(
+                powerUp.x,
+                powerUp.y - 25,
+                "+1 VIDA",
+                "#75e66b"
+            );
+        }
+    }
+
+
+    hitBird(
+        player,
+        bird
+    ) {
+
+        if (
+            this.state !== "playing" ||
+            !bird.active
+        ) {
+            return;
+        }
+
+        this.takeDamage();
+    }
+
+
+    poopHitGround(
+        poop,
+        platform
+    ) {
+
+        if (!poop || !poop.active) {
+            return;
+        }
+
+        poop.disableBody(
+            true,
+            true
+        );
+    }
+
+
+    hitPoop(
+        player,
+        poop
+    ) {
+
+        if (
+            this.state !== "playing" ||
+            !poop.active
+        ) {
+            return;
+        }
+
+        poop.disableBody(
+            true,
+            true
+        );
+
+        this.takeDamage();
+    }
+
+
+    floatText(
+        x,
+        y,
+        text,
+        color
+    ) {
+
+        const textObject =
+            this.add.text(
+                x,
+                y,
+                text,
+                {
+                    fontFamily:
+                        "monospace",
+
+                    fontSize:
+                        "14px",
+
+                    fontStyle:
+                        "bold",
+
+                    color:
+                        color,
+
+                    stroke:
+                        "#21110d",
+
+                    strokeThickness:
+                        4
+                }
+            );
+
+
+        textObject.setOrigin(
+            0.5
+        );
+
+
+        textObject.setDepth(
+            80
+        );
+
+
+        this.tweens.add({
+
+            targets:
+                textObject,
+
+            y:
+                y - 35,
+
+            alpha:
+                0,
+
+            duration:
+                700,
+
+            ease:
+                "Cubic.easeOut",
+
+            onComplete:
+                () => {
+
+                    textObject.destroy();
+
+                }
+
+        });
+
+    }
+
+
+
+    hitObstacle(
+        player,
+        obstacle
+    ) {
+
+        if (
+            this.state !==
+            "playing"
+        ) {
+            return;
+        }
+
+
+        this.takeDamage();
+
+    }
+
+
+
+    hitEnemy(
+        player,
+        enemy
+    ) {
+
+        if (
+            this.state !==
+            "playing"
+        ) {
+            return;
+        }
+
+
+        if (
+            player.body.velocity.y > 80 &&
+            player.y < enemy.y - 8
+        ) {
+
+            const x =
+                enemy.x;
+
+            const y =
+                enemy.y;
+
+
+            enemy.disableBody(
+                true,
+                true
+            );
+
+
+            player.setVelocityY(
+                -350
+            );
+
+
+            this.score +=
+                25;
+
+
+            this.updateUI();
+
+
+            audio.stomp();
+
+
+            this.dust(
+                x,
+                y
+            );
+
+
+            this.floatText(
+                x,
+                y - 30,
+                "+25",
+                "#ffda61"
+            );
+
+
+            return;
+
+        }
+
+
+        this.takeDamage();
+
+    }
+
+
+  
+    takeDamage() {
+
+        if (
+            this.time.now <
+            this.invulnerableUntil
+        ) {
+            return;
+        }
+
+
+        this.invulnerableUntil =
+            this.time.now + 1600;
+
+        if (this.shieldActive) {
+
+            this.shieldActive = false;
+
+            this.player.setTint(
+                this.baseHorseColor
+            );
+
+            this.floatText(
+                this.player.x,
+                this.player.y - 45,
+                "¡ESCUDO!",
+                "#67d7ff"
+            );
+
+            audio.checkpoint();
+
+            return;
+        }
+
+        this.lives--;
+
+
+        this.updateUI();
+
+
+        audio.hurt();
+
+
+        this.cameras.main.shake(
+            250,
+            0.012
+        );
+
+
+        this.player.setTexture(
+            "horse_hurt"
+        );
+
+
+        this.player.setVelocity(
+            -this.facing * 220,
+            -300
+        );
+
+
+        this.player.setTint(
+            0xff6666
+        );
+
+
+        this.time.delayedCall(
+            900,
+            () => {
+
+                if (
+                    this.state ===
+                    "playing"
+                ) {
+
+                    this.player.clearTint();
+
+                }
+
+            }
+        );
+
+
+        if (
+            this.lives <= 0
+        ) {
+
+            this.gameOver();
+
+            return;
+
+        }
+
+
+        this.time.delayedCall(
+            700,
+            () => {
+
+                if (
+                    this.state !==
+                    "playing"
+                ) {
+                    return;
+                }
+
+
+                this.player.setPosition(
+                    this.checkpointX,
+                    350
+                );
+
+
+                this.player.setVelocity(
+                    0,
+                    0
+                );
+
+
+                this.player.clearTint();
+
+
+                this.dust(
+                    this.player.x,
+                    this.player.y + 20
+                );
+
+            }
+        );
+
+    }
+
+
+    gameOver() {
+
+        this.state =
+            "gameover";
+
+
+        this.physics.pause();
+
+
+        this.player.setTint(
+            0x777777
+        );
+
+
+        this.message.setText(
+
+            "FIN DEL VIAJE\n\n" +
+
+            "PUNTOS: " +
+            this.score +
+            "\n\n" +
+
+            "ESPACIO / TOCA\n" +
+
+            "PARA VOLVER A INTENTAR"
+
+        );
+
+
+        this.message.setVisible(
+            true
+        );
+
+    }
+
+
+    finishLevel() {
+
+        if (
+            this.state !==
+            "playing"
+        ) {
+            return;
+        }
+
+        this.state =
+            "complete";
+
+        this.physics.pause();
+
+        this.player.setTint(
+            0x9cff75
+        );
+
+        this.score +=
+            100;
+
+        this.updateUI();
+
+        audio.finish();
+
+        this.cameras.main.flash(
+            600,
+            255,
+            235,
+            160
+        );
+
+        if (this.level < 3) {
+
+            this.message.setText(
+                "¡PRADERA COMPLETADA!\n\n" +
+                "+100 BONUS\n" +
+                "PUNTOS: " +
+                this.score +
+                "\n\n" +
+                "ESPACIO / TOCA\n" +
+                "SIGUIENTE NIVEL"
+            );
+
+        } else if (this.level === 3) {
+
+            this.message.setText(
+                "★ ¡PRADERA COMPLETADA! ★\n\n" +
+                "EL CABALLO ENTRA A LA CIUDAD\n\n" +
+                "+100 BONUS\n" +
+                "ESPACIO / TOCA\n" +
+                "CONTINUAR"
+            );
+
+        } else if (this.level < 6) {
+
+            this.message.setText(
+                "¡CIUDAD COMPLETADA!\n\n" +
+                "+100 BONUS\n" +
+                "PUNTOS: " +
+                this.score +
+                "\n\n" +
+                "ESPACIO / TOCA\n" +
+                "SIGUIENTE NIVEL"
+            );
+
+        } else {
+
+            this.message.setText(
+                "★ ¡AVENTURA COMPLETADA! ★\n\n" +
+                "HAS CRUZADO LA PRADERA Y LA CIUDAD\n\n" +
+                "PUNTUACIÓN FINAL\n" +
+                this.score +
+                "\n\n" +
+                "ESPACIO / TOCA\n" +
+                "PARA JUGAR DE NUEVO"
+            );
+        }
+
+        this.message.setVisible(
+            true
+        );
+    }
+
+
+    update(time, delta) {
+
+
+        if (
+            this.state ===
+            "title"
+        ) {
+
+            if (
+                mainMenu.classList.contains("hidden") &&
+                (
+                    INPUT.jumpPressed ||
+                    INPUT.left ||
+                    INPUT.right
+                )
+            ) {
+
+                INPUT.jumpPressed =
+                    false;
+
+
+                this.state =
+                    "playing";
+
+
+                this.message.setVisible(
+                    false
+                );
+
+
+                audio.select();
+
+            }
+
+
+            return;
+
+        }
+
+
+
+        if (
+            this.state ===
+            "gameover"
+        ) {
+
+            if (
+                INPUT.jumpPressed
+            ) {
+
+                INPUT.jumpPressed =
+                    false;
+
+
+                this.scene.restart({
+
+                    level: 1,
+
+                    score: 0,
+
+                    lives: 3,
+
+                    checkpointX: 100,
+
+                    started: true
+
+                });
+
+            }
+
+
+            return;
+
+        }
+
+
+        if (
+            this.state ===
+            "complete"
+        ) {
+
+            if (
+                INPUT.jumpPressed
+            ) {
+
+                INPUT.jumpPressed =
+                    false;
+
+
+                if (this.level < 6) {
+
+                    this.scene.restart({
+
+                        level:
+                            this.level + 1,
+
+                        score:
+                            this.score,
+
+                        lives:
+                            3,
+
+                        checkpointX:
+                            100,
+
+                        started:
+                            true,
+
+                        horseColor:
+                            this.baseHorseColor
+
+                    });
+
+                } else {
+
+                    this.scene.restart({
+
+                        level:
+                            1,
+
+                        score:
+                            0,
+
+                        lives:
+                            3,
+
+                        checkpointX:
+                            100,
+
+                        started:
+                            true,
+
+                        horseColor:
+                            this.baseHorseColor
+
+                    });
+                }
+
+            }
+
+
+            return;
+
+        }
+
+
+        if (
+            INPUT.jumpPressed
+        ) {
+
+            this.lastJumpPressed =
+                time;
+
+
+            INPUT.jumpPressed =
+                false;
+
+        }
+
+
+
+        const grounded =
+            this.player.body.blocked.down ||
+            this.player.body.touching.down;
+
+
+        if (
+            grounded
+        ) {
+
+            this.lastGrounded =
+                time;
+
+
+            this.jumpsUsed =
+                0;
+
+        }
+
+
+
+        let direction =
+            0;
+
+
+        if (
+            INPUT.left
+        ) {
+
+            direction =
+                -1;
+
+        } else if (
+            INPUT.right
+        ) {
+
+            direction =
+                1;
+
+        }
+
+
+
+        if (
+            direction !== 0
+        ) {
+
+            this.facing =
+                direction;
+
+
+            this.player.setFlipX(
+                direction < 0
+            );
+
+
+            const acceleration =
+                grounded
+                    ? this.acceleration
+                    : this.airAcceleration;
+
+
+            this.player.body.velocity.x =
+                moveTowards(
+
+                    this.player.body.velocity.x,
+
+                    direction *
+                    this.playerSpeed,
+
+                    acceleration *
+                    delta /
+                    1000
+
+                );
+
+        } else {
+
+            this.player.body.velocity.x =
+                moveTowards(
+
+                    this.player.body.velocity.x,
+
+                    0,
+
+                    this.friction *
+                    delta /
+                    1000
+
+                );
+
+        }
+
+
+        const canGroundJump =
+            this.jumpsUsed === 0 &&
+            time -
+            this.lastGrounded <=
+            this.coyoteTime;
+
+
+        const canAirJump =
+            this.jumpsUsed >= 1 &&
+            this.jumpsUsed <
+            this.maxJumps;
+
+
+        const hasBufferedJump =
+            time -
+            this.lastJumpPressed <=
+            this.jumpBuffer;
+
+
+        if (
+            hasBufferedJump &&
+            (canGroundJump || canAirJump)
+        ) {
+
+            const isDoubleJump =
+                !canGroundJump;
+
+
+            this.player.setVelocityY(
+
+                -this.jumpPower *
+                (isDoubleJump
+                    ? 0.85
+                    : 1)
+
+            );
+
+
+            this.jumpsUsed++;
+
+
+            this.lastJumpPressed =
+                -9999;
+
+
+            this.lastGrounded =
+                -9999;
+
+
+            audio.jump();
+
+
+            this.player.setTexture(
+                "horse_jump"
+            );
+
+
+            this.dust(
+                this.player.x,
+                this.player.y + 20
+            );
+
+
+            if (
+                isDoubleJump
+            ) {
+
+                this.player.setAngle(
+                    0
+                );
+
+
+                this.tweens.add({
+
+                    targets:
+                        this.player,
+
+                    angle:
+                        this.facing * 360,
+
+                    duration:
+                        320,
+
+                    ease:
+                        "Cubic.easeOut",
+
+                    onComplete:
+                        () => {
+
+                            this.player.setAngle(
+                                0
+                            );
+
+                        }
+
+                });
+
+            }
+
+        }
+
+
+        if (
+            !INPUT.jump &&
+            this.player.body.velocity.y <
+            -180
+        ) {
+
+            this.player.setVelocityY(
+
+                this.player.body.velocity.y *
+                0.55
+
+            );
+
+        }
+
+
+        if (
+            !grounded
+        ) {
+
+            this.player.setTexture(
+                "horse_jump"
+            );
+
+        }
+
+        else if (
+            Math.abs(
+                this.player.body.velocity.x
+            ) > 40
+        ) {
+
+            this.player.play(
+                "horse-run",
+                true
+            );
+
+        }
+
+        else {
+
+            this.player.stop();
+
+            this.player.setTexture(
+                "horse_idle"
+            );
+
+        }
+
+
+        if (
+            grounded &&
+            !this.wasGrounded &&
+            this.player.body.velocity.y >= 0
+        ) {
+
+            this.dust(
+                this.player.x,
+                this.player.y + 18
+            );
+
+
+            this.player.setScale(
+                1.12,
+                0.90
+            );
+
+
+            this.tweens.add({
+
+                targets:
+                    this.player,
+
+                scaleX:
+                    1,
+
+                scaleY:
+                    1,
+
+                duration:
+                    120,
+
+                ease:
+                    "Back.easeOut"
+
+            });
+
+        }
+
+
+        this.wasGrounded =
+            grounded;
+
+
+        if (
+            this.time.now >= this.speedBoostUntil &&
+            this.playerSpeed !== this.basePlayerSpeed
+        ) {
+            this.playerSpeed =
+                this.basePlayerSpeed;
+        }
+
+
+
+        this.birds.children.iterate(
+            bird => {
+
+                if (!bird || !bird.active) {
+                    return;
+                }
+
+                if (
+                    bird.x >= bird.rightLimit
+                ) {
+                    bird.x = bird.rightLimit;
+                    bird.direction = -1;
+                } else if (
+                    bird.x <= bird.leftLimit
+                ) {
+                    bird.x = bird.leftLimit;
+                    bird.direction = 1;
+                }
+
+                bird.setVelocityX(
+                    bird.speed *
+                    bird.direction
+                );
+
+                bird.setFlipX(
+                    bird.direction < 0
+                );
+
+                bird.dropTimer -= delta;
+
+                if (bird.dropTimer <= 0) {
+
+                    const poop =
+                        this.poops.create(
+                            bird.x,
+                            bird.y + 25,
+                            "poop"
+                        );
+
+                    poop.setDepth(7);
+                    poop.body.setSize(
+                        18,
+                        18,
+                        true
+                    );
+
+                    bird.dropTimer =
+                        1100 +
+                        Math.random() * 900;
+                }
+            }
+        );
+
+
+        this.snakes.children.iterate(
+            snake => {
+
+                if (!snake || !snake.active) {
+                    return;
+                }
+
+                if (
+                    snake.x >= snake.rightLimit
+                ) {
+                    snake.x = snake.rightLimit;
+                    snake.direction = -1;
+                } else if (
+                    snake.x <= snake.leftLimit
+                ) {
+                    snake.x = snake.leftLimit;
+                    snake.direction = 1;
+                }
+
+                snake.setVelocityX(
+                    snake.speed *
+                    snake.direction
+                );
+
+                snake.setFlipX(
+                    snake.direction < 0
+                );
+
+                snake.jumpTimer -= delta;
+
+                if (
+                    snake.jumpTimer <= 0 &&
+                    snake.body.blocked.down
+                ) {
+                    snake.setVelocityY(-330);
+
+                    snake.jumpTimer =
+                        1200 +
+                        Math.random() * 900;
+                }
+            }
+        );
+
+
+        this.enemies.children.iterate(
+            enemy => {
+
+                if (
+                    !enemy ||
+                    !enemy.active
+                ) {
+                    return;
+                }
+
+
+
+                if (
+                    enemy.x >= enemy.rightLimit
+                ) {
+                    enemy.x = enemy.rightLimit;
+                    enemy.direction = -1;
+                } else if (
+                    enemy.x <= enemy.leftLimit
+                ) {
+                    enemy.x = enemy.leftLimit;
+                    enemy.direction = 1;
+                }
+
+                enemy.setVelocityX(
+                    enemy.speed *
+                    enemy.direction
+                );
+
+                enemy.setFlipX(
+                    enemy.direction < 0
+                );
+
+                enemy.walkTime += delta * 0.018;
+                enemy.setAngle(
+                    Math.sin(enemy.walkTime) * 4
+                );
+                enemy.setScale(
+                    1 + Math.abs(Math.sin(enemy.walkTime)) * 0.035,
+                    1 - Math.abs(Math.sin(enemy.walkTime)) * 0.035
+                );
+
+            }
+        );
+
+
+        if (
+            this.player.y >
+            600
+        ) {
+
+            this.takeDamage();
+
+        }
+
+
+        const speed =
+            Math.abs(
+                this.player.body.velocity.x
+            );
+
+
+        this.cameras.main.setLerp(
+            speed > 250
+                ? 0.12
+                : 0.08,
+            0.08
+        );
+
+
+
+        if (
+            time >
+            this.invulnerableUntil
+        ) {
+
+            this.player.setTint(
+                this.baseHorseColor
+            );
+
+        }
+
+
+
+        if (
+            Phaser.Input.Keyboard.JustDown(
+                this.keyR
+            )
+        ) {
+
+            this.scene.restart({
+
+                level:
+                    this.level,
+
+                score:
+                    this.score,
+
+                lives:
+                    this.lives,
+
+                checkpointX:
+                    this.checkpointX,
+
+                started:
+                    true
+
+            });
+
+        }
+
+    }
+
+}
+
+
+
+const config = {
+
+    type:
+        Phaser.AUTO,
+
+
+    width:
+        800,
+
+
+    height:
+        540,
+
+
+    parent:
+        "game-container",
+
+
+    backgroundColor:
+        "#172b55",
+
+
+    pixelArt:
+        true,
+
+
+    antialias:
+        false,
+
+
+    physics: {
+
+        default:
+            "arcade",
+
+        arcade: {
+
+            gravity: {
+                y: 1200
+            },
+
+            debug:
+                false
+
+        }
+
+    },
+
+
+    scale: {
+
+        mode:
+            Phaser.Scale.FIT,
+
+        autoCenter:
+            Phaser.Scale.CENTER_BOTH,
+
+        width:
+            800,
+
+        height:
+            540
+
+    },
+
+
+    render: {
+
+        pixelArt:
+            true,
+
+        antialias:
+            false
+
+    },
+
+
+    scene: [
+        GameScene
+    ]
+
+};
+
+
+
+const game =
+    new Phaser.Game(
+        config
+    );
+
+const mainMenu =
+    document.getElementById("main-menu");
+
+const menuHome =
+    document.getElementById("menu-home");
+
+const horseSelector =
+    document.getElementById("horse-selector");
+
+const menuPlay =
+    document.getElementById("menu-play");
+
+const menuChoose =
+    document.getElementById("menu-choose");
+
+const menuLevel =
+    document.getElementById("menu-level");
+
+const levelSelector =
+    document.getElementById("level-selector");
+
+const levelPrev =
+    document.getElementById("level-prev");
+
+const levelNext =
+    document.getElementById("level-next");
+
+const levelConfirm =
+    document.getElementById("level-confirm");
+
+const levelBack =
+    document.getElementById("level-back");
+
+const levelNumber =
+    document.getElementById("level-number");
+
+const levelRegion =
+    document.getElementById("level-region");
+
+const levelName =
+    document.getElementById("level-name");
+
+const levelDescription =
+    document.getElementById("level-description");
+
+const levelDots =
+    document.getElementById("level-dots");
+
+const horsePrev =
+    document.getElementById("horse-prev");
+
+const horseNext =
+    document.getElementById("horse-next");
+
+const horseConfirm =
+    document.getElementById("horse-confirm");
+
+const horseBack =
+    document.getElementById("horse-back");
+
+const horsePreview =
+    document.getElementById("horse-preview");
+
+const horseName =
+    document.getElementById("horse-name");
+
+const carouselDots =
+    document.getElementById("carousel-dots");
+
+const horseOptions = [
+    { name: "Café", color: 0x9b5225, css: "#9b5225" },
+    { name: "Chocolate", color: 0x6b3f2a, css: "#6b3f2a" },
+    { name: "Crema", color: 0xf0d2a0, css: "#f0d2a0" },
+    { name: "Gris", color: 0x777d85, css: "#777d85" },
+    { name: "Rojo", color: 0x9b3d4b, css: "#9b3d4b" },
+    { name: "Dorado", color: 0xd69a3a, css: "#d69a3a" }
+];
+
+let selectedHorseIndex = 0;
+
+function renderHorsePreview() {
+    const option = horseOptions[selectedHorseIndex];
+    horseName.textContent = option.name;
+
+    carouselDots.innerHTML = "";
+    horseOptions.forEach((_, index) => {
+        const dot = document.createElement("span");
+        dot.className =
+            "carousel-dot" +
+            (index === selectedHorseIndex ? " active" : "");
+        carouselDots.appendChild(dot);
+    });
+
+    const ctx = horsePreview.getContext("2d");
+    ctx.clearRect(0, 0, horsePreview.width, horsePreview.height);
+    ctx.imageSmoothingEnabled = false;
+
+    const scene = game.scene.getScene("GameScene");
+    const texture = scene && scene.textures
+        ? scene.textures.get("horse_idle")
+        : null;
+
+    if (texture && texture.getSourceImage()) {
+        const source = texture.getSourceImage();
+        const scale = Math.min(
+            115 / source.width,
+            115 / source.height
+        );
+        const width = Math.max(1, Math.round(source.width * scale));
+        const height = Math.max(1, Math.round(source.height * scale));
+        const x = Math.round((horsePreview.width - width) / 2);
+        const y = Math.round((horsePreview.height - height) / 2) - 4;
+
+        ctx.drawImage(source, x, y, width, height);
+
+
+        ctx.globalCompositeOperation = "multiply";
+        ctx.fillStyle = option.css;
+        ctx.fillRect(x, y, width, height);
+        ctx.globalCompositeOperation = "destination-in";
+        ctx.drawImage(source, x, y, width, height);
+        ctx.globalCompositeOperation = "source-over";
+    } else {
+        /* Fallback mientras Phaser termina de crear las texturas. */
+        ctx.fillStyle = option.css;
+        ctx.fillRect(28, 48, 79, 42);
+        ctx.fillRect(77, 33, 30, 30);
+        ctx.fillRect(42, 84, 12, 28);
+        ctx.fillRect(84, 84, 12, 28);
+    }
+}
+
+const levelOptions = [
+    { region: "PRADERA", name: "EL PRIMER PASEO", description: "Un comienzo tranquilo para el viaje." },
+    { region: "PRADERA", name: "CIELO DE PÁJAROS", description: "Cuidado con los pájaros y su sorpresa desde arriba." },
+    { region: "PRADERA", name: "TIERRA DE SERPIENTES", description: "Pájaros y serpientes saltarinas complican el camino." },
+    { region: "CIUDAD", name: "LLEGADA A LA CIUDAD", description: "Nuevos enemigos y calles llenas de obstáculos." },
+    { region: "CIUDAD", name: "ENTRE EDIFICIOS", description: "Más rápido, más difícil y con menos espacio para errores." },
+    { region: "CIUDAD", name: "LA GRAN AVENTURA", description: "El nivel final. Todo lo aprendido será necesario." }
+];
+
+let selectedLevelIndex = 0;
+
+function renderLevelSelector() {
+    const level = levelOptions[selectedLevelIndex];
+    const number = selectedLevelIndex + 1;
+
+    levelNumber.textContent = number;
+    levelRegion.textContent = level.region;
+    levelName.textContent = level.name;
+    levelDescription.textContent = level.description;
+
+    levelDots.innerHTML = "";
+    levelOptions.forEach((_, index) => {
+        const dot = document.createElement("span");
+        dot.className = "carousel-dot" + (index === selectedLevelIndex ? " active" : "");
+        levelDots.appendChild(dot);
+    });
+}
+
+function openLevelSelector() {
+    menuHome.style.display = "none";
+    horseSelector.classList.remove("visible");
+    levelSelector.classList.add("visible");
+    renderLevelSelector();
+    audio.select();
+}
+
+function closeLevelSelector() {
+    levelSelector.classList.remove("visible");
+    menuHome.style.display = "block";
+    audio.select();
+}
+
+function moveLevelSelection(direction) {
+    selectedLevelIndex =
+        (selectedLevelIndex + direction + levelOptions.length) % levelOptions.length;
+    renderLevelSelector();
+    audio.select();
+}
+
+function applySelectedLevel() {
+    GAME_SETTINGS.startLevel = selectedLevelIndex + 1;
+}
+
+function openHorseSelector() {
+    menuHome.style.display = "none";
+    horseSelector.classList.add("visible");
+    renderHorsePreview();
+    audio.select();
+}
+
+function closeHorseSelector() {
+    horseSelector.classList.remove("visible");
+    menuHome.style.display = "block";
+    audio.select();
+}
+
+function moveHorseSelection(direction) {
+    selectedHorseIndex =
+        (selectedHorseIndex + direction + horseOptions.length) % horseOptions.length;
+    renderHorsePreview();
+    audio.select();
+}
+
+function applySelectedHorse() {
+    GAME_SETTINGS.horseColor =
+        horseOptions[selectedHorseIndex].color;
+
+    const scene =
+        game.scene.getScene("GameScene");
+
+    if (scene && scene.player) {
+        scene.horseColor = GAME_SETTINGS.horseColor;
+        scene.baseHorseColor = GAME_SETTINGS.horseColor;
+        scene.player.setTint(GAME_SETTINGS.horseColor);
+    }
+
+    audio.select();
+}
+
+menuLevel.addEventListener("click", openLevelSelector);
+levelBack.addEventListener("click", closeLevelSelector);
+levelPrev.addEventListener("click", () => moveLevelSelection(-1));
+levelNext.addEventListener("click", () => moveLevelSelection(1));
+levelConfirm.addEventListener("click", () => {
+    applySelectedLevel();
+    closeLevelSelector();
+});
+
+menuChoose.addEventListener("click", openHorseSelector);
+horseBack.addEventListener("click", closeHorseSelector);
+horsePrev.addEventListener("click", () => moveHorseSelection(-1));
+horseNext.addEventListener("click", () => moveHorseSelection(1));
+
+horseConfirm.addEventListener("click", () => {
+    applySelectedHorse();
+    closeHorseSelector();
+});
+
+menuPlay.addEventListener("click", () => {
+    audio.init();
+    applySelectedHorse();
+
+    mainMenu.classList.add("hidden");
+
+    const scene =
+        game.scene.getScene("GameScene");
+
+    if (scene) {
+        scene.scene.restart({
+            level: GAME_SETTINGS.startLevel,
+            score: 0,
+            lives: 3,
+            checkpointX: 100,
+            started: true,
+            horseColor: GAME_SETTINGS.horseColor
+        });
+    }
+
+    activateGame();
+});
+
+/* Teclado para el carrusel. */
+document.addEventListener("keydown", event => {
+    if (mainMenu.classList.contains("hidden")) {
+        return;
+    }
+
+    if (horseSelector.classList.contains("visible")) {
+        if (event.key === "ArrowLeft") {
+            moveHorseSelection(-1);
+        } else if (event.key === "ArrowRight") {
+            moveHorseSelection(1);
+        } else if (event.key === "Escape") {
+            closeHorseSelector();
+        } else if (event.key === "Enter") {
+            applySelectedHorse();
+            closeHorseSelector();
+        }
+    } else if (levelSelector.classList.contains("visible")) {
+        if (event.key === "ArrowLeft") {
+            moveLevelSelection(-1);
+        } else if (event.key === "ArrowRight") {
+            moveLevelSelection(1);
+        } else if (event.key === "Escape") {
+            closeLevelSelector();
+        } else if (event.key === "Enter") {
+            applySelectedLevel();
+            closeLevelSelector();
+        }
+    }
+});
+
+setTimeout(renderHorsePreview, 100);
+setTimeout(renderHorsePreview, 500);
+renderLevelSelector();
+
+</script>
+
+</body>
+</html>
